@@ -13,6 +13,8 @@ spec:
     image:
       repository: ghcr.io/nubis-weather/station
     logLevel: info
+    service:
+      grpcService: station
     cache: redis://cache:6379
     resources:
       limits:

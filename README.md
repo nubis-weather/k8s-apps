@@ -1,8 +1,8 @@
 # Nubis Weather apps
 
-The Flux configuration of the `nubis` tenant: the Nubis Weather services, their
-cache and the clients that send them traffic. Each cluster runs the tenant in the
-`nubis` namespace.
+The Flux configuration of two tenants: `nubis`, the Nubis Weather services and
+their cache, and `loadtest`, the clients that send them traffic. Each cluster
+runs the tenants in the `nubis` and `loadtest` namespaces.
 
 ## Layout
 
@@ -17,25 +17,37 @@ components/nubis/
 │   ├── station.yaml
 │   ├── satellite.yaml
 │   ├── radar.yaml
-│   ├── cache.yaml        # OCIRepository of the Valkey chart and HelmRelease of the cache
-│   └── clients.yaml      # web-client and mobile-client load generators
+│   └── cache.yaml        # OCIRepository of the Valkey chart and HelmRelease of the cache
 ├── dev           # follows the services' main branches
 ├── preview       # pinned chart and images
 └── production    # pinned chart and images, at least two nubis replicas
+components/loadtest/
+└── clients.yaml  # web-client and mobile-client load generators, the same in every cluster
 ```
 
 Every service is a HelmRelease of the `microservice` chart from
 `oci://ghcr.io/nubis-weather/charts/microservice`, named after the service, so
-service `station` is reachable at `http://station:9898`. The base sets each
-service's image repository, backends, cache and resources; it sets no image
-tag, each environment supplies one.
+service `station` is reachable at `http://station:9898` and over gRPC at
+`station:9999`. The base sets each service's image repository, gRPC service
+name, backends, cache and resources; it sets no image tag, each environment
+supplies one.
 
-Traffic flows through the cluster's Envoy Gateway: `nubis` attaches an
-HTTPRoute for `/` to the `envoy` Gateway in `envoy-gateway-system`, and
-`web-client` and `mobile-client` call `http://envoy.envoy-gateway-system/echo`.
-`nubis` calls `nowcast`, `forecast` and `climate`; `nowcast` calls `station`,
-`satellite` and `radar`; the other backends use the cache at
-`redis://cache:6379`.
+Traffic flows through the cluster's Envoy Gateway, the `envoy` Gateway in
+`envoy-gateway-system`:
+
+- `nubis` attaches an HTTPRoute for `/` to the Gateway's `http` listener on
+  port 80, which `web-client` calls at `http://envoy.envoy-gateway-system/echo`.
+- `nubis` attaches a GRPCRoute for every gRPC method it serves to the
+  Gateway's `grpc` listener on port 9999, which `mobile-client` calls at
+  `envoy.envoy-gateway-system:9999` (`echo.v1.EchoService/Echo`).
+
+Over HTTP and over gRPC alike, `nubis` calls `nowcast`, `forecast` and
+`climate`, and `nowcast` calls `station`, `satellite` and `radar`; the other
+backends use the cache at `redis://cache:6379`.
+
+The `loadtest` tenant runs `web-client` and `mobile-client` (`podcli` on the
+upstream podinfo image), each sending five requests a second. It attaches no
+routes: it only calls the Envoy Service, as users outside the cluster would.
 
 The cache is a single [Valkey](https://valkey.io) instance, installed by the
 `cache` HelmRelease from the Valkey project's chart
@@ -81,25 +93,31 @@ crane digest ghcr.io/nubis-weather/<service>:main
 crane ls ghcr.io/nubis-weather/<service> | grep '^main-'
 ```
 
-## Artifact
+## Artifacts
 
-On every push to `main`, the `Push artifact` workflow packages `components/nubis`
-as the Flux OCI artifact `ghcr.io/nubis-weather/k8s-apps/nubis:latest`, if the
-content changed, and signs its digest with cosign keyless. Every cluster pulls
-`latest`, verifies its signature, and applies its overlay path, for example
-`./dev` for the dev cluster.
+On every push to `main`, the `Push artifact` workflow packages each component
+as a Flux OCI artifact, if its content changed, and signs its digest with
+cosign keyless:
 
-Verify the signature:
+| Component | Artifact | Applied from |
+|---|---|---|
+| `components/nubis` | `ghcr.io/nubis-weather/k8s-apps/nubis:latest` | the overlay of the cluster, for example `./dev` |
+| `components/loadtest` | `ghcr.io/nubis-weather/k8s-apps/loadtest:latest` | `./`, once `nubis` is ready |
+
+Every cluster pulls `latest` of both, verifies their signatures and applies
+them.
+
+Verify a signature:
 
 ```sh
-cosign verify ghcr.io/nubis-weather/k8s-apps/nubis:latest \
+cosign verify ghcr.io/nubis-weather/k8s-apps/<component>:latest \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity https://github.com/nubis-weather/k8s-apps/.github/workflows/push.yaml@refs/heads/main
 ```
 
 Pull requests are checked by the `Validate` workflow: `manifests / validate`
-builds every overlay and validates it against the Flux schemas, and
-`actions / validate` lints the workflows.
+builds every overlay and the `loadtest` component and validates them against
+the Flux schemas, and `actions / validate` lints the workflows.
 
 ## License
 

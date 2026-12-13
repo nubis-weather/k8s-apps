@@ -10,4 +10,3 @@ resources:
   - climate.yaml
   - nowcast.yaml
   - nubis.yaml
-  - clients.yaml

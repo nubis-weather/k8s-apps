@@ -1,3 +1,5 @@
+# web-client calls the HTTP listener of the envoy Gateway, which routes to the
+# nubis HTTPRoute.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -31,6 +33,8 @@ spec:
               cpu: 10m
               memory: 16Mi
 ---
+# mobile-client calls the grpc listener of the envoy Gateway, which routes to
+# the nubis GRPCRoute.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -52,8 +56,8 @@ spec:
           command:
             - podcli
             - echo
-            - http
-            - http://envoy.envoy-gateway-system/echo
+            - grpc
+            - envoy.envoy-gateway-system:9999
             - --rate=5
             - --reconnect-interval=30s
           resources:

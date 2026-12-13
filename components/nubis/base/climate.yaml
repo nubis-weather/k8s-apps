@@ -13,6 +13,8 @@ spec:
     image:
       repository: ghcr.io/nubis-weather/climate
     logLevel: info
+    service:
+      grpcService: climate
     cache: redis://cache:6379
     resources:
       limits:

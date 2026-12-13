@@ -13,6 +13,8 @@ spec:
     image:
       repository: ghcr.io/nubis-weather/nowcast
     logLevel: info
+    service:
+      grpcService: nowcast
     replicaCount: 2
     hpa:
       enabled: true
@@ -22,6 +24,10 @@ spec:
       - http://station:9898/echo
       - http://satellite:9898/echo
       - http://radar:9898/echo
+    grpcBackends:
+      - grpc://station:9999
+      - grpc://satellite:9999
+      - grpc://radar:9999
     resources:
       limits:
         cpu: 1000m

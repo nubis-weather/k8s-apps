@@ -13,6 +13,8 @@ spec:
     image:
       repository: ghcr.io/nubis-weather/radar
     logLevel: info
+    service:
+      grpcService: radar
     cache: redis://cache:6379
     resources:
       limits:
