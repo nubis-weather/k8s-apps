@@ -17,8 +17,7 @@ components/nubis/
 │   ├── station.yaml
 │   ├── satellite.yaml
 │   ├── radar.yaml
-│   ├── cache.yaml        # Redis Deployment and Service
-│   ├── redis.conf        # Redis config, mounted from a generated ConfigMap
+│   ├── cache.yaml        # OCIRepository of the Valkey chart and HelmRelease of the cache
 │   └── clients.yaml      # web-client and mobile-client load generators
 ├── dev           # follows the services' main branches
 ├── preview       # pinned chart and images
@@ -35,8 +34,15 @@ Traffic flows through the cluster's Envoy Gateway: `nubis` attaches an
 HTTPRoute for `/` to the `envoy` Gateway in `envoy-gateway-system`, and
 `web-client` and `mobile-client` call `http://envoy.envoy-gateway-system/echo`.
 `nubis` calls `nowcast`, `forecast` and `climate`; `nowcast` calls `station`,
-`satellite` and `radar`; the other backends use the Redis cache at
+`satellite` and `radar`; the other backends use the cache at
 `redis://cache:6379`.
+
+The cache is a single [Valkey](https://valkey.io) instance, installed by the
+`cache` HelmRelease from the Valkey project's chart
+`oci://ghcr.io/valkey-io/valkey-helm/valkey`, pinned to a version. It keeps
+at most 64 MB, evicts the least recently used keys, persists nothing and
+requires no auth: a restart empties it. The chart is not signed, so Flux pulls
+it without verifying a signature.
 
 ## Environments
 
@@ -99,4 +105,7 @@ builds every overlay and validates it against the Flux schemas, and
 
 The services and their chart are derived from
 [podinfo](https://github.com/stefanprodan/podinfo), licensed under Apache-2.0.
+The cache runs [Valkey](https://github.com/valkey-io/valkey) from the
+[valkey-helm](https://github.com/valkey-io/valkey-helm) chart, both licensed
+under BSD-3-Clause.
 This repository is licensed under the [Apache License 2.0](LICENSE).

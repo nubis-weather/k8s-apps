@@ -11,7 +11,3 @@ resources:
   - nowcast.yaml
   - nubis.yaml
   - clients.yaml
-configMapGenerator:
-  - name: redis-config
-    files:
-      - redis.conf
