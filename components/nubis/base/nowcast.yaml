@@ -1,0 +1,31 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: nowcast
+spec:
+  interval: 1h
+  timeout: 5m
+  releaseName: nowcast
+  chartRef:
+    kind: OCIRepository
+    name: microservice
+  values:
+    image:
+      repository: ghcr.io/nubis-weather/nowcast
+    logLevel: info
+    replicaCount: 2
+    hpa:
+      enabled: true
+      maxReplicas: 4
+      cpu: 80
+    backends:
+      - http://station:9898/echo
+      - http://satellite:9898/echo
+      - http://radar:9898/echo
+    resources:
+      limits:
+        cpu: 1000m
+        memory: 128Mi
+      requests:
+        cpu: 50m
+        memory: 32Mi

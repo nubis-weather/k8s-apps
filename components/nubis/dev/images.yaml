@@ -1,0 +1,128 @@
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: nubis
+  labels:
+    image-channel: main
+  annotations:
+    fluxcd.controlplane.io/reconcileEvery: 1m
+spec:
+  type: OCIArtifactTag
+  url: oci://ghcr.io/nubis-weather/nubis
+  filter:
+    includeTag: "^main$"
+    limit: 1
+---
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: nowcast
+  labels:
+    image-channel: main
+  annotations:
+    fluxcd.controlplane.io/reconcileEvery: 1m
+spec:
+  type: OCIArtifactTag
+  url: oci://ghcr.io/nubis-weather/nowcast
+  filter:
+    includeTag: "^main$"
+    limit: 1
+---
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: forecast
+  labels:
+    image-channel: main
+  annotations:
+    fluxcd.controlplane.io/reconcileEvery: 1m
+spec:
+  type: OCIArtifactTag
+  url: oci://ghcr.io/nubis-weather/forecast
+  filter:
+    includeTag: "^main$"
+    limit: 1
+---
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: climate
+  labels:
+    image-channel: main
+  annotations:
+    fluxcd.controlplane.io/reconcileEvery: 1m
+spec:
+  type: OCIArtifactTag
+  url: oci://ghcr.io/nubis-weather/climate
+  filter:
+    includeTag: "^main$"
+    limit: 1
+---
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: station
+  labels:
+    image-channel: main
+  annotations:
+    fluxcd.controlplane.io/reconcileEvery: 1m
+spec:
+  type: OCIArtifactTag
+  url: oci://ghcr.io/nubis-weather/station
+  filter:
+    includeTag: "^main$"
+    limit: 1
+---
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: satellite
+  labels:
+    image-channel: main
+  annotations:
+    fluxcd.controlplane.io/reconcileEvery: 1m
+spec:
+  type: OCIArtifactTag
+  url: oci://ghcr.io/nubis-weather/satellite
+  filter:
+    includeTag: "^main$"
+    limit: 1
+---
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: radar
+  labels:
+    image-channel: main
+  annotations:
+    fluxcd.controlplane.io/reconcileEvery: 1m
+spec:
+  type: OCIArtifactTag
+  url: oci://ghcr.io/nubis-weather/radar
+  filter:
+    includeTag: "^main$"
+    limit: 1
+---
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: images
+spec:
+  serviceAccountName: flux
+  inputsFrom:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: ResourceSetInputProvider
+      selector:
+        matchLabels:
+          image-channel: main
+  resources:
+    - apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: << inputs.provider.name >>-image
+        namespace: << inputs.provider.namespace >>
+        labels:
+          reconcile.fluxcd.io/watch: Enabled
+      data:
+        tag: << inputs.tag | quote >>
+        digest: << inputs.digest | quote >>

@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-client
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: web-client
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: web-client
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: podcli
+          image: ghcr.io/stefanprodan/podinfo:7.0.0@sha256:c65807f0db417acb213e4e982c1be730f93a58f34a06ff5115c81b0fc0fa8ddf
+          imagePullPolicy: IfNotPresent
+          command:
+            - podcli
+            - echo
+            - http
+            - http://envoy.envoy-gateway-system/echo
+            - --rate=5
+            - --reconnect-interval=30s
+          resources:
+            limits:
+              cpu: 500m
+              memory: 64Mi
+            requests:
+              cpu: 10m
+              memory: 16Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mobile-client
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mobile-client
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mobile-client
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: podcli
+          image: ghcr.io/stefanprodan/podinfo:7.0.0@sha256:c65807f0db417acb213e4e982c1be730f93a58f34a06ff5115c81b0fc0fa8ddf
+          imagePullPolicy: IfNotPresent
+          command:
+            - podcli
+            - echo
+            - http
+            - http://envoy.envoy-gateway-system/echo
+            - --rate=5
+            - --reconnect-interval=30s
+          resources:
+            limits:
+              cpu: 500m
+              memory: 64Mi
+            requests:
+              cpu: 10m
+              memory: 16Mi

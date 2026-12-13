@@ -1,0 +1,44 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: nubis
+spec:
+  interval: 1h
+  timeout: 5m
+  releaseName: nubis
+  chartRef:
+    kind: OCIRepository
+    name: microservice
+  values:
+    image:
+      repository: ghcr.io/nubis-weather/nubis
+    logLevel: info
+    replicaCount: 1
+    hpa:
+      enabled: true
+      maxReplicas: 4
+      cpu: 80
+    podDisruptionBudget:
+      maxUnavailable: 1
+    backends:
+      - http://nowcast:9898/echo
+      - http://forecast:9898/echo
+      - http://climate:9898/echo
+    httpRoute:
+      enabled: true
+      parentRefs:
+        - name: envoy
+          namespace: envoy-gateway-system
+          sectionName: http
+      rules:
+        - matches:
+            - path:
+                type: PathPrefix
+                value: /
+    resources:
+      limits:
+        cpu: 1000m
+        memory: 128Mi
+      requests:
+        cpu: 50m
+        memory: 32Mi

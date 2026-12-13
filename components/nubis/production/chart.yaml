@@ -1,0 +1,7 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: microservice
+spec:
+  ref:
+    tag: 1.0.0

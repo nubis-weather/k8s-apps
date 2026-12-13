@@ -1,0 +1,45 @@
+name: Push artifact
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  artifact:
+    uses: nubis-weather/.github/.github/workflows/push-artifact.yaml@77cace4693b0c3da9ad165e7817816ac19c26bce # v2.0.0
+    permissions:
+      contents: read
+      packages: write
+    with:
+      path: components/nubis
+      repository: ghcr.io/${{ github.repository }}/nubis
+
+  sign:
+    needs: artifact
+    concurrency:
+      group: sign-artifact-${{ github.repository }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      packages: write
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign the artifact unless already signed by this workflow
+        env:
+          REPOSITORY: ghcr.io/${{ github.repository }}/nubis
+          DIGEST: ${{ needs.artifact.outputs.digest }}
+        run: |
+          if ! cosign verify \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "https://github.com/${GITHUB_WORKFLOW_REF}" \
+            "$REPOSITORY@$DIGEST"; then
+            cosign sign --yes "$REPOSITORY@$DIGEST"
+          fi

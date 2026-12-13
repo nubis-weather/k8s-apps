@@ -1,0 +1,104 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: nubis
+spec:
+  valuesFrom:
+    - kind: ConfigMap
+      name: nubis-image
+      valuesKey: tag
+      targetPath: image.tag
+    - kind: ConfigMap
+      name: nubis-image
+      valuesKey: digest
+      targetPath: image.digest
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: nowcast
+spec:
+  valuesFrom:
+    - kind: ConfigMap
+      name: nowcast-image
+      valuesKey: tag
+      targetPath: image.tag
+    - kind: ConfigMap
+      name: nowcast-image
+      valuesKey: digest
+      targetPath: image.digest
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: forecast
+spec:
+  valuesFrom:
+    - kind: ConfigMap
+      name: forecast-image
+      valuesKey: tag
+      targetPath: image.tag
+    - kind: ConfigMap
+      name: forecast-image
+      valuesKey: digest
+      targetPath: image.digest
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: climate
+spec:
+  valuesFrom:
+    - kind: ConfigMap
+      name: climate-image
+      valuesKey: tag
+      targetPath: image.tag
+    - kind: ConfigMap
+      name: climate-image
+      valuesKey: digest
+      targetPath: image.digest
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: station
+spec:
+  valuesFrom:
+    - kind: ConfigMap
+      name: station-image
+      valuesKey: tag
+      targetPath: image.tag
+    - kind: ConfigMap
+      name: station-image
+      valuesKey: digest
+      targetPath: image.digest
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: satellite
+spec:
+  valuesFrom:
+    - kind: ConfigMap
+      name: satellite-image
+      valuesKey: tag
+      targetPath: image.tag
+    - kind: ConfigMap
+      name: satellite-image
+      valuesKey: digest
+      targetPath: image.digest
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: radar
+spec:
+  valuesFrom:
+    - kind: ConfigMap
+      name: radar-image
+      valuesKey: tag
+      targetPath: image.tag
+    - kind: ConfigMap
+      name: radar-image
+      valuesKey: digest
+      targetPath: image.digest
