@@ -266,3 +266,4 @@ The cache runs [Valkey](https://github.com/valkey-io/valkey) from the
 [valkey-helm](https://github.com/valkey-io/valkey-helm) chart, both licensed
 under BSD-3-Clause.
 This repository is licensed under the [Apache License 2.0](LICENSE).
+<!-- agent write test -->
