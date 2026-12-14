@@ -145,9 +145,9 @@ Jobs directly: the ResourceSet recreates them, and the run starts again.
 
 ### Run through the Flux MCP server
 
-Every step is a patch of `loadtest-run`, with the Flux MCP server's
-`patch_kubernetes_resource` and `overwrite: true`, because Flux created the
-provider:
+A run takes three steps with the Flux MCP server. Starting and cleaning up
+patch `loadtest-run` with `patch_kubernetes_resource` and `overwrite: true`,
+because Flux created the provider:
 
 1. Patch a new `run` name, with `protocols`, `clients`, `rate` and `seconds`.
 2. Wait for the Jobs labelled `loadtest.nubis.weather/run=<run>` to finish, and
