@@ -6,36 +6,22 @@ on:
 
 permissions: {}
 
-# Both push jobs share the publish group of the reusable workflow, where a
-# queued job replaces the one already waiting. One run at a time keeps the
-# jobs of two runs from cancelling each other.
-concurrency:
-  group: push-artifact-${{ github.repository }}
-  cancel-in-progress: false
-
 jobs:
-  nubis:
-    uses: nubis-weather/.github/.github/workflows/push-artifact.yaml@77cace4693b0c3da9ad165e7817816ac19c26bce # v2.0.0
+  artifact:
+    uses: nubis-weather/.github/.github/workflows/push-artifact.yaml@66d86dfc7c89db6c405023409c313849c704f7a0 # v3.0.0
     permissions:
       contents: read
       packages: write
     with:
-      path: components/nubis
-      repository: ghcr.io/${{ github.repository }}/nubis
+      path: apps
+      repository: ghcr.io/${{ github.repository }}
+      tag: dev
+      seed-tags: |
+        staging
+        production
 
-  loadtest:
-    uses: nubis-weather/.github/.github/workflows/push-artifact.yaml@77cace4693b0c3da9ad165e7817816ac19c26bce # v2.0.0
-    permissions:
-      contents: read
-      packages: write
-    with:
-      path: components/loadtest
-      repository: ghcr.io/${{ github.repository }}/loadtest
-
-  # Signs every artifact whose push succeeded, also when the other one failed.
   sign:
-    needs: [nubis, loadtest]
-    if: ${{ !cancelled() }}
+    needs: artifact
     concurrency:
       group: sign-artifact-${{ github.repository }}
       cancel-in-progress: false
@@ -50,22 +36,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-      - name: Sign the artifacts unless already signed by this workflow
+      - name: Sign the artifact unless already signed by this workflow
         env:
-          NUBIS: ghcr.io/${{ github.repository }}/nubis@${{ needs.nubis.outputs.digest }}
-          LOADTEST: ghcr.io/${{ github.repository }}/loadtest@${{ needs.loadtest.outputs.digest }}
+          REPOSITORY: ghcr.io/${{ github.repository }}
+          DIGEST: ${{ needs.artifact.outputs.digest }}
         run: |
-          failed=0
-          for ref in "$NUBIS" "$LOADTEST"; do
-            if [[ ! "$ref" =~ @sha256:[0-9a-f]{64}$ ]]; then
-              echo "Skipping ${ref%@*}: no digest"
-              continue
-            fi
-            if ! cosign verify \
-              --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-              --certificate-identity "https://github.com/${GITHUB_WORKFLOW_REF}" \
-              "$ref"; then
-              cosign sign --yes "$ref" || failed=1
-            fi
-          done
-          exit "$failed"
+          if ! cosign verify \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "https://github.com/${GITHUB_WORKFLOW_REF}" \
+            "$REPOSITORY@$DIGEST"; then
+            cosign sign --yes "$REPOSITORY@$DIGEST"
+          fi

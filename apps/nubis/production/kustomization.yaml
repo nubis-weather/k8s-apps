@@ -3,5 +3,4 @@ kind: Kustomization
 resources:
   - ../base
 patches:
-  - path: chart.yaml
-  - path: image-values.yaml
+  - path: replicas.yaml

@@ -1,0 +1,27 @@
+name: Promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Staging takes what dev runs, production what staging runs
+        type: choice
+        options: [staging, production]
+      digest:
+        description: The digest checked in the previous environment (optional)
+        type: string
+        default: ''
+
+permissions: {}
+
+jobs:
+  artifact:
+    uses: nubis-weather/.github/.github/workflows/promote-artifact.yaml@66d86dfc7c89db6c405023409c313849c704f7a0 # v3.0.0
+    permissions:
+      contents: read
+      packages: write
+    with:
+      repository: ghcr.io/${{ github.repository }}
+      from: ${{ inputs.environment == 'staging' && 'dev' || 'staging' }}
+      to: ${{ inputs.environment }}
+      digest: ${{ inputs.digest }}

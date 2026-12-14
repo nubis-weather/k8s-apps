@@ -1,0 +1,58 @@
+# One provider per service watches the main tag of its image and reports
+# its digest every minute.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: image-providers
+spec:
+  serviceAccountName: flux
+  inputs:
+    - service: nubis
+    - service: nowcast
+    - service: forecast
+    - service: climate
+    - service: station
+    - service: satellite
+    - service: radar
+  resources:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: ResourceSetInputProvider
+      metadata:
+        name: << inputs.service >>
+        namespace: << inputs.provider.namespace >>
+        labels:
+          image-channel: main
+        annotations:
+          fluxcd.controlplane.io/reconcileEvery: 1m
+      spec:
+        type: OCIArtifactTag
+        url: oci://ghcr.io/nubis-weather/<< inputs.service >>
+        filter:
+          includeTag: "^main$"
+          limit: 1
+---
+# The image ConfigMap of each service, read by its HelmRelease. The watch
+# label upgrades the HelmRelease as soon as the digest changes.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: images
+spec:
+  serviceAccountName: flux
+  inputsFrom:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: ResourceSetInputProvider
+      selector:
+        matchLabels:
+          image-channel: main
+  resources:
+    - apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: << inputs.provider.name >>-image
+        namespace: << inputs.provider.namespace >>
+        labels:
+          reconcile.fluxcd.io/watch: Enabled
+      data:
+        tag: << inputs.tag | quote >>
+        digest: << inputs.digest | quote >>

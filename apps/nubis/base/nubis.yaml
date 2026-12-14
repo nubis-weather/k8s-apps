@@ -1,3 +1,16 @@
+# The image staging and production run: a main-<sha> tag of the service
+# and its digest. dev replaces it with the service's current main.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nubis-image
+  labels:
+    nubis.weather/image: pinned
+    reconcile.fluxcd.io/watch: Enabled
+data:
+  tag: main-4bbb8609f2d12583dd89f3a2a5e5aff4b5e725de
+  digest: sha256:a9439a8a9ce2373f5f31f63aa4e69cb7e6d54be37f44d6e0453ab56db95fb80f
+---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -9,6 +22,15 @@ spec:
   chartRef:
     kind: OCIRepository
     name: microservice
+  valuesFrom:
+    - kind: ConfigMap
+      name: nubis-image
+      valuesKey: tag
+      targetPath: image.tag
+    - kind: ConfigMap
+      name: nubis-image
+      valuesKey: digest
+      targetPath: image.digest
   values:
     image:
       repository: ghcr.io/nubis-weather/nubis

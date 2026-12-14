@@ -9,14 +9,14 @@ permissions: {}
 
 jobs:
   manifests:
-    uses: nubis-weather/.github/.github/workflows/validate.yaml@77cace4693b0c3da9ad165e7817816ac19c26bce # v2.0.0
+    uses: nubis-weather/.github/.github/workflows/validate.yaml@66d86dfc7c89db6c405023409c313849c704f7a0 # v3.0.0
     permissions:
       contents: read
     with:
       kind: manifests
 
   actions:
-    uses: nubis-weather/.github/.github/workflows/validate.yaml@77cace4693b0c3da9ad165e7817816ac19c26bce # v2.0.0
+    uses: nubis-weather/.github/.github/workflows/validate.yaml@66d86dfc7c89db6c405023409c313849c704f7a0 # v3.0.0
     permissions:
       contents: read
     with:

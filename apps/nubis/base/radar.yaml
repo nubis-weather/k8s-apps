@@ -1,0 +1,47 @@
+# The image staging and production run: a main-<sha> tag of the service
+# and its digest. dev replaces it with the service's current main.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: radar-image
+  labels:
+    nubis.weather/image: pinned
+    reconcile.fluxcd.io/watch: Enabled
+data:
+  tag: main-ea5a3c49dd9caffca9ef590c82e882a13e50bb4c
+  digest: sha256:23d5d4a121249f8210a634cdc4f04bfd6fd5e60307f8ad0b3d4dbacf18479e28
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: radar
+spec:
+  interval: 1h
+  timeout: 5m
+  releaseName: radar
+  chartRef:
+    kind: OCIRepository
+    name: microservice
+  valuesFrom:
+    - kind: ConfigMap
+      name: radar-image
+      valuesKey: tag
+      targetPath: image.tag
+    - kind: ConfigMap
+      name: radar-image
+      valuesKey: digest
+      targetPath: image.digest
+  values:
+    image:
+      repository: ghcr.io/nubis-weather/radar
+    logLevel: info
+    service:
+      grpcService: radar
+    cache: redis://cache:6379
+    resources:
+      limits:
+        cpu: 1000m
+        memory: 128Mi
+      requests:
+        cpu: 50m
+        memory: 32Mi

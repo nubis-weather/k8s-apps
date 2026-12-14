@@ -1,0 +1,47 @@
+# The image staging and production run: a main-<sha> tag of the service
+# and its digest. dev replaces it with the service's current main.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: climate-image
+  labels:
+    nubis.weather/image: pinned
+    reconcile.fluxcd.io/watch: Enabled
+data:
+  tag: main-f271e1f26fe8e493e3fc1f2c9e4dbb9633245d05
+  digest: sha256:66a9ae8000dafd1ce3767873e986e7689fb06e9055f9df12117813be26020d78
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: climate
+spec:
+  interval: 1h
+  timeout: 5m
+  releaseName: climate
+  chartRef:
+    kind: OCIRepository
+    name: microservice
+  valuesFrom:
+    - kind: ConfigMap
+      name: climate-image
+      valuesKey: tag
+      targetPath: image.tag
+    - kind: ConfigMap
+      name: climate-image
+      valuesKey: digest
+      targetPath: image.digest
+  values:
+    image:
+      repository: ghcr.io/nubis-weather/climate
+    logLevel: info
+    service:
+      grpcService: climate
+    cache: redis://cache:6379
+    resources:
+      limits:
+        cpu: 1000m
+        memory: 128Mi
+      requests:
+        cpu: 50m
+        memory: 32Mi
