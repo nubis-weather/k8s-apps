@@ -2,6 +2,8 @@ apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: nowcast
+  labels:
+    nubis.weather/chart: microservice
 spec:
   interval: 1h
   timeout: 5m

@@ -1,4 +1,4 @@
-# staging takes every 1.x release of the chart.
+# staging runs the latest 1.x release of the chart.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:

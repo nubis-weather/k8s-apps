@@ -20,8 +20,8 @@ apps/
 │   │   ├── satellite.yaml
 │   │   ├── radar.yaml
 │   │   └── cache.yaml        # OCIRepository of the Valkey chart and HelmRelease of the cache
-│   ├── dev/              # versions.yaml: main; chart.yaml: 1.x
-│   ├── staging/          # versions.yaml: the latest release; chart.yaml: 1.x
+│   ├── dev/              # versions.yaml: main; chart.yaml: the chart from k8s-charts main
+│   ├── staging/          # versions.yaml: the latest release; chart.yaml: the latest 1.x release
 │   └── production/       # versions.yaml: a release per service; chart.yaml: a version; two nubis replicas
 └── loadtest/
     ├── base/             # web-client and mobile-client load generators
@@ -87,8 +87,8 @@ services install once the providers have reported their first tag.
 
 | Environment | `versions.yaml` | Chart | Runs |
 |---|---|---|---|
-| dev | `channel: main` | `1.x` | what each service publishes from `main`, within a minute of the merge |
-| staging | `channel: ">=1.0.0"` | `1.x` | the latest release of each service, within a minute of the release |
+| dev | `channel: main` | k8s-charts `main` | what each service publishes from `main`, within a minute of the merge |
+| staging | `channel: ">=1.0.0"` | the latest `1.x` release | the latest release of each service, within a minute of the release |
 | production | a version per service | the version in `production/chart.yaml` | the releases named in `versions.yaml` |
 
 Naming a service in staging's `versions.yaml` holds it at that release while
@@ -127,7 +127,7 @@ What a change goes through:
 | Change | How |
 |---|---|
 | A service release | Staging runs it once the service tags it. A pull request sets its version in `production/versions.yaml`; after the merge, promote to staging, then tag a release. |
-| A chart release | Dev and staging run every `1.x` release. A pull request sets the version in `production/chart.yaml`; after the merge, promote to staging, then tag a release. |
+| A chart change | Dev runs it once it is on k8s-charts `main`, as the chart version `1.0.0+<commit>`; staging runs it once k8s-charts tags a release. A pull request sets the version in `production/chart.yaml`; after the merge, promote to staging, then tag a release. |
 | Anything else in `apps/` | A pull request to `main` reaches dev; promote to staging, then tag a release. |
 
 A promotion or a release takes everything merged up to its commit: to hold a

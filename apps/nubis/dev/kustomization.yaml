@@ -3,5 +3,22 @@ kind: Kustomization
 resources:
   - ../base
   - versions.yaml
+  - chart.yaml
 patches:
-  - path: chart.yaml
+  # The services take the chart built from main in place of the released one.
+  - target:
+      kind: OCIRepository
+      name: microservice
+    patch: |
+      $patch: delete
+      apiVersion: source.toolkit.fluxcd.io/v1
+      kind: OCIRepository
+      metadata:
+        name: microservice
+  - target:
+      kind: HelmRelease
+      labelSelector: nubis.weather/chart=microservice
+    patch: |
+      - op: replace
+        path: /spec/chartRef/kind
+        value: HelmChart
