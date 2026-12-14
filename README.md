@@ -9,19 +9,20 @@ runs the tenants in the `nubis` and `loadtest` namespaces.
 ```sh
 apps/
 ├── nubis/
-│   ├── base/             # everything the tenant runs, as staging and production run it
-│   │   ├── chart.yaml        # OCIRepository of the microservice chart, pinned, signature verified
-│   │   ├── nubis.yaml        # image pin and HelmRelease of the main app, exposed through the gateway
-│   │   ├── nowcast.yaml      # image pins and HelmReleases of the backends
+│   ├── base/             # everything the tenant runs, with no chart version and no image version
+│   │   ├── chart.yaml        # OCIRepository of the microservice chart, signature verified
+│   │   ├── images.yaml       # ResourceSets: an image provider and a <service>-image ConfigMap per service
+│   │   ├── nubis.yaml        # HelmRelease of the main app, exposed through the gateway
+│   │   ├── nowcast.yaml      # HelmReleases of the backends
 │   │   ├── forecast.yaml
 │   │   ├── climate.yaml
 │   │   ├── station.yaml
 │   │   ├── satellite.yaml
 │   │   ├── radar.yaml
 │   │   └── cache.yaml        # OCIRepository of the Valkey chart and HelmRelease of the cache
-│   ├── dev/              # base, every 1.x chart, the main image of every service
-│   ├── staging/          # base
-│   └── production/       # base, at least two nubis replicas
+│   ├── dev/              # versions.yaml: main; chart.yaml: 1.x
+│   ├── staging/          # versions.yaml: the latest release; chart.yaml: 1.x
+│   └── production/       # versions.yaml: a release per service; chart.yaml: a version; two nubis replicas
 └── loadtest/
     ├── base/             # web-client and mobile-client load generators
     ├── dev/              # base
@@ -34,10 +35,11 @@ Every service is a HelmRelease of the `microservice` chart from
 service `station` is reachable at `http://station:9898` and over gRPC at
 `station:9999`. The base sets each service's image repository, gRPC service
 name, backends, cache and resources. Each HelmRelease reads `image.tag` and
-`image.digest` from the ConfigMap `<service>-image` through `valuesFrom`. The
-base pins each image in that ConfigMap, at the top of the service's file, and
-dev replaces it. The ConfigMaps carry the `reconcile.fluxcd.io/watch: Enabled`
-label, so a new tag or digest upgrades the HelmRelease at once.
+`image.digest` from the ConfigMap `<service>-image` through `valuesFrom`, so
+every service runs `<tag>@<digest>`. The ConfigMaps carry the
+`reconcile.fluxcd.io/watch: Enabled` label, so a new tag or digest upgrades
+the HelmRelease at once.
+
 
 Traffic flows through the cluster's Envoy Gateway, the `envoy` Gateway in
 `envoy-gateway-system`:
@@ -65,35 +67,39 @@ it without verifying a signature.
 
 ## Environments
 
-### dev
+Every environment gets its images the same way; only its `versions.yaml`
+differs:
 
-dev takes every new `1.x` chart release and runs the image that each service
-publishes from its `main` branch:
+1. `versions.yaml` is a ResourceSetInputProvider `image-versions` of type
+   `Static`. It names a version per service, or a `channel` for the services
+   it does not name: `main` follows the `main` tag, any other value is a
+   semver range.
+2. The `image-providers` ResourceSet of the base creates a
+   ResourceSetInputProvider per service, which looks up that version or channel
+   in `ghcr.io/nubis-weather/<service>` every minute and reports its tag and
+   digest.
+3. The `images` ResourceSet writes the ConfigMap `<service>-image` with that
+   `tag` and `digest`.
 
-1. The `image-providers` ResourceSet creates a ResourceSetInputProvider per
-   service, which watches the `main` tag of `ghcr.io/nubis-weather/<service>`
-   and checks its digest every minute.
-2. The `images` ResourceSet writes the ConfigMap `<service>-image` with the
-   `tag` and `digest` that each provider reports, in place of the pinned one
-   of the base, which the dev overlay drops.
+No digest is written in this repository: the providers resolve it in the
+cluster. A HelmRelease waits until its ConfigMap exists: on a new cluster the
+services install once the providers have reported their first tag.
 
-A merge to a service's `main` reaches dev within about a minute, with no change
-to this repository. A HelmRelease waits until its ConfigMap exists: on a new
-cluster the services install once the providers have reported their first tag.
+| Environment | `versions.yaml` | Chart | Runs |
+|---|---|---|---|
+| dev | `channel: main` | `1.x` | what each service publishes from `main`, within a minute of the merge |
+| staging | `channel: ">=1.0.0"` | `1.x` | the latest release of each service, within a minute of the release |
+| production | a version per service | the version in `production/chart.yaml` | the releases named in `versions.yaml` |
 
-### staging and production
+Naming a service in staging's `versions.yaml` holds it at that release while
+the others follow the channel. production also runs `nubis` from a minimum of
+two replicas, with a PodDisruptionBudget; dev and staging from one.
 
-staging and production run the base as it is: the chart version pinned in
-`base/chart.yaml` and, per service, the `main-<commit sha>` tag and digest
-pinned in `base/<service>.yaml`. production also runs `nubis` from a minimum
-of two replicas, with a PodDisruptionBudget; staging from one.
-
-Find the tag and digest that dev runs, or that a service has on `main`:
+Find what a cluster runs, and the releases of a service:
 
 ```sh
 kubectl -n nubis get configmap <service>-image -o jsonpath='{.data}'
-crane digest ghcr.io/nubis-weather/<service>:main
-crane ls ghcr.io/nubis-weather/<service> | grep '^main-'
+crane ls ghcr.io/nubis-weather/<service> | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$'
 ```
 
 ## Promotion
@@ -120,8 +126,8 @@ What a change goes through:
 
 | Change | How |
 |---|---|
-| A service image | Dev runs it once it is on `main`. A pull request sets its tag and digest in `base/<service>.yaml`; after the merge, promote to staging, then tag a release. |
-| A chart version | Dev runs every `1.x` release. A pull request sets the version in `base/chart.yaml`; after the merge, promote to staging, then tag a release. |
+| A service release | Staging runs it once the service tags it. A pull request sets its version in `production/versions.yaml`; after the merge, promote to staging, then tag a release. |
+| A chart release | Dev and staging run every `1.x` release. A pull request sets the version in `production/chart.yaml`; after the merge, promote to staging, then tag a release. |
 | Anything else in `apps/` | A pull request to `main` reaches dev; promote to staging, then tag a release. |
 
 A promotion or a release takes everything merged up to its commit: to hold a

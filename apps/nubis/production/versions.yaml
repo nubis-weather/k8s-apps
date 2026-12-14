@@ -1,0 +1,16 @@
+# The release each service runs in production. A bump is a pull request
+# that changes one line here, shipped with a k8s-apps release.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: image-versions
+spec:
+  type: Static
+  defaultValues:
+    nubis: "1.0.0"
+    nowcast: "1.0.0"
+    forecast: "1.0.0"
+    climate: "1.0.0"
+    station: "1.0.1"
+    satellite: "1.0.0"
+    radar: "1.0.0"

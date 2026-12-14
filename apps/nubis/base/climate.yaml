@@ -1,16 +1,3 @@
-# The image staging and production run: a main-<sha> tag of the service
-# and its digest. dev replaces it with the service's current main.
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: climate-image
-  labels:
-    nubis.weather/image: pinned
-    reconcile.fluxcd.io/watch: Enabled
-data:
-  tag: main-f271e1f26fe8e493e3fc1f2c9e4dbb9633245d05
-  digest: sha256:66a9ae8000dafd1ce3767873e986e7689fb06e9055f9df12117813be26020d78
----
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:

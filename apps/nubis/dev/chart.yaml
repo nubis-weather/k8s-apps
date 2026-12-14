@@ -1,0 +1,8 @@
+# dev takes every 1.x release of the chart.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: microservice
+spec:
+  ref:
+    semver: "1.x"

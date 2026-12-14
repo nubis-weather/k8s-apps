@@ -1,9 +1,8 @@
-# dev takes every 1.x release of the chart instead of the pinned version.
+# staging takes every 1.x release of the chart.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
   name: microservice
 spec:
   ref:
-    $patch: replace
     semver: "1.x"

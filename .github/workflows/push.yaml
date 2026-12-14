@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   artifact:
-    uses: nubis-weather/.github/.github/workflows/push-artifact.yaml@53a6ebbbaa6bd4fbca2dcc0f2ed459ae3ba1f44c # v3.1.0
+    uses: nubis-weather/.github/.github/workflows/push-artifact.yaml@8c215b72ae04e0752b4101dcc1b2c79fa06e616d # v3.2.0
     permissions:
       contents: read
       packages: write
