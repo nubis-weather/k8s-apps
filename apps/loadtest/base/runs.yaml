@@ -23,6 +23,8 @@ spec:
 # envoy Gateway at the requested rate for the requested time, capped by the
 # environment's maxRunRate and maxRunSeconds. podcli logs its stats every ten
 # seconds and a total at the end. A new run name replaces the previous Job.
+# Flux never updates the trigger once it exists, so the template reads it with
+# defaults: a trigger without a run name runs nothing.
 apiVersion: fluxcd.controlplane.io/v1
 kind: ResourceSet
 metadata:
@@ -43,14 +45,14 @@ spec:
       name: loadtest-run
   resourcesTemplate: |
     <<- if and (hasKey inputs "podinfo") (hasKey inputs "load") (hasKey inputs "loadtest_run") >>
-    <<- $run := inputs.loadtest_run >>
-    <<- if ne (toString $run.run) "none" >>
-    <<- $rate := min (atoi (toString $run.rate)) (atoi (toString inputs.load.maxRunRate)) >>
-    <<- $seconds := min (atoi (toString $run.seconds)) (atoi (toString inputs.load.maxRunSeconds)) >>
+    <<- $name := get inputs.loadtest_run "run" | default "none" | toString >>
+    <<- if ne $name "none" >>
+    <<- $rate := min (get inputs.loadtest_run "rate" | default "0" | toString | atoi) (atoi (toString inputs.load.maxRunRate)) >>
+    <<- $seconds := min (get inputs.loadtest_run "seconds" | default "0" | toString | atoi) (atoi (toString inputs.load.maxRunSeconds)) >>
     apiVersion: batch/v1
     kind: Job
     metadata:
-      name: loadtest-<< $run.run >>
+      name: loadtest-<< $name >>
       namespace: << inputs.load.provider.namespace >>
       labels:
         app.kubernetes.io/name: loadtest-run
