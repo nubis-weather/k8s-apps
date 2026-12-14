@@ -131,31 +131,11 @@ The Jobs keep the image they started with. The next `run` replaces them, and
 `run: none` removes them. The limits are in Git: raising them in production is
 a pull request and a release.
 
-### Let the Flux agent run it
+### Start a run through the Flux MCP server
 
-The agent starts a run with the Flux MCP server's `patch_kubernetes_resource`
-tool, with `overwrite: true` because Flux created the provider, and reads the
-results with `get_kubernetes_logs`, one Job per protocol. The MCP server acts as cluster
-admin, so restrict the agent with a tool rule in its FluxAgent config to
-patching `loadtest-run` and nothing else:
-
-```yaml
-mcpServers:
-  - name: flux
-    url: http://flux-operator-mcp.agent-system:9090/mcp
-    tools:
-      rules:
-        - tools: [patch_kubernetes_resource]
-          expression: >-
-            args.kind == "ResourceSetInputProvider" &&
-            args.name == "loadtest-run" &&
-            has(args.namespace) && args.namespace == "loadtest" &&
-            (!has(args.subresource) || args.subresource == "")
-          message: only the load test trigger
-        - tools: [apply_kubernetes_manifest, delete_kubernetes_resource, install_flux_instance]
-          expression: "false"
-          message: no other writes
-```
+The Flux MCP server starts a run with `patch_kubernetes_resource` on
+`loadtest-run`, with `overwrite: true` because Flux created the provider, and
+reads the results with `get_kubernetes_logs`, one Job per protocol.
 
 ## Environments
 
