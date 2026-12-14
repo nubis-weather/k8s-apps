@@ -3,7 +3,7 @@
 #
 #   spec:
 #     defaultValues:
-#       id: "20261214-1532"   # a new id starts a new run; none runs nothing
+#       run: "20261214-1532"  # a new name starts a new run; none runs nothing
 #       rate: "50"            # requests per second, per client
 #       seconds: "300"        # how long the run lasts
 apiVersion: fluxcd.controlplane.io/v1
@@ -15,14 +15,14 @@ metadata:
 spec:
   type: Static
   defaultValues:
-    id: none
+    run: none
     rate: "0"
     seconds: "0"
 ---
-# One Job per run, named loadtest-<id>: an HTTP and a gRPC client call the
+# One Job per run, named loadtest-<run>: an HTTP and a gRPC client call the
 # envoy Gateway at the requested rate for the requested time, capped by the
 # environment's maxRunRate and maxRunSeconds. podcli logs its stats every ten
-# seconds and a total at the end. A new id replaces the previous Job.
+# seconds and a total at the end. A new run name replaces the previous Job.
 apiVersion: fluxcd.controlplane.io/v1
 kind: ResourceSet
 metadata:
@@ -31,7 +31,6 @@ spec:
   serviceAccountName: flux
   inputStrategy:
     name: Permute
-    includeEmptyProviders: true
   inputsFrom:
     - apiVersion: fluxcd.controlplane.io/v1
       kind: ResourceSetInputProvider
@@ -43,14 +42,15 @@ spec:
       kind: ResourceSetInputProvider
       name: loadtest-run
   resourcesTemplate: |
+    <<- if and (hasKey inputs "podinfo") (hasKey inputs "load") (hasKey inputs "loadtest_run") >>
     <<- $run := inputs.loadtest_run >>
-    <<- if ne (toString $run.id) "none" >>
+    <<- if ne (toString $run.run) "none" >>
     <<- $rate := min (atoi (toString $run.rate)) (atoi (toString inputs.load.maxRunRate)) >>
     <<- $seconds := min (atoi (toString $run.seconds)) (atoi (toString inputs.load.maxRunSeconds)) >>
     apiVersion: batch/v1
     kind: Job
     metadata:
-      name: loadtest-<< $run.id >>
+      name: loadtest-<< $run.run >>
       namespace: << inputs.load.provider.namespace >>
       labels:
         app.kubernetes.io/name: loadtest-run
@@ -93,4 +93,5 @@ spec:
                   cpu: 50m
                   memory: 32Mi
             <<- end >>
+    <<- end >>
     <<- end >>

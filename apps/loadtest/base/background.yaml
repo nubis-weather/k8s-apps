@@ -10,7 +10,6 @@ spec:
   serviceAccountName: flux
   inputStrategy:
     name: Permute
-    includeEmptyProviders: true
   inputsFrom:
     - apiVersion: fluxcd.controlplane.io/v1
       kind: ResourceSetInputProvider
@@ -19,6 +18,7 @@ spec:
       kind: ResourceSetInputProvider
       name: load
   resourcesTemplate: |
+    <<- if and (hasKey inputs "podinfo") (hasKey inputs "load") >>
     <<- range $client := list "web" "mobile" >>
     ---
     apiVersion: apps/v1
@@ -60,4 +60,5 @@ spec:
                 requests:
                   cpu: 10m
                   memory: 16Mi
+    <<- end >>
     <<- end >>
