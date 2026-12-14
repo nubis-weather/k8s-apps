@@ -126,15 +126,33 @@ kubectl -n loadtest get jobs -l loadtest.nubis.weather/run=20261214-1532
 kubectl -n loadtest logs job/loadtest-20261214-1532-web
 ```
 
-The Jobs keep the image they started with. The next `run` replaces them, and
-`run: none` removes them. The limits are in Git: raising them in production is
-a pull request and a release.
+The Jobs keep the image they started with. The limits are in Git: raising
+them in production is a pull request and a release.
 
-### Start a run through the Flux MCP server
+### Clean up a run
 
-The Flux MCP server starts a run with `patch_kubernetes_resource` on
-`loadtest-run`, with `overwrite: true` because Flux created the provider, and
-reads the results with `get_kubernetes_logs`, one Job per protocol.
+The Jobs of a finished run stay, so their logs can still be read. Set `run`
+back to `none` once the results are read: the `runs` ResourceSet deletes the
+Jobs and their pods.
+
+```sh
+kubectl -n loadtest patch resourcesetinputprovider loadtest-run --type merge \
+  -p '{"spec":{"defaultValues":{"run":"none"}}}'
+```
+
+A new `run` name also replaces the Jobs of the previous run. Do not delete the
+Jobs directly: the ResourceSet recreates them, and the run starts again.
+
+### Run through the Flux MCP server
+
+Every step is a patch of `loadtest-run`, with the Flux MCP server's
+`patch_kubernetes_resource` and `overwrite: true`, because Flux created the
+provider:
+
+1. Patch a new `run` name, with `protocols`, `clients`, `rate` and `seconds`.
+2. Wait for the Jobs labelled `loadtest.nubis.weather/run=<run>` to finish, and
+   read each pod's `total stats` line with `get_kubernetes_logs`.
+3. Patch `run: none` to delete the Jobs.
 
 ## Environments
 
