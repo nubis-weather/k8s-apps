@@ -1,0 +1,63 @@
+# The load that always runs: web-client calls the http listener of the envoy
+# Gateway, which routes to the nubis HTTPRoute, and mobile-client its grpc
+# listener, which routes to the nubis GRPCRoute. The environment's
+# ResourceSetInputProvider load sets the rates; the podinfo provider the image.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: background
+spec:
+  serviceAccountName: flux
+  inputStrategy:
+    name: Permute
+    includeEmptyProviders: true
+  inputsFrom:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: ResourceSetInputProvider
+      name: podinfo
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: ResourceSetInputProvider
+      name: load
+  resourcesTemplate: |
+    <<- range $client := list "web" "mobile" >>
+    ---
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: << $client >>-client
+      namespace: << inputs.load.provider.namespace >>
+    spec:
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: << $client >>-client
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: << $client >>-client
+        spec:
+          enableServiceLinks: false
+          containers:
+            - name: podcli
+              image: ghcr.io/stefanprodan/podinfo:<< inputs.podinfo.tag >>@<< inputs.podinfo.digest >>
+              imagePullPolicy: IfNotPresent
+              command:
+                - podcli
+                - echo
+                <<- if eq $client "web" >>
+                - http
+                - http://envoy.envoy-gateway-system/echo
+                - --rate=<< inputs.load.webRate >>
+                <<- else >>
+                - grpc
+                - envoy.envoy-gateway-system:9999
+                - --rate=<< inputs.load.mobileRate >>
+                <<- end >>
+                - --reconnect-interval=30s
+              resources:
+                limits:
+                  cpu: 500m
+                  memory: 64Mi
+                requests:
+                  cpu: 10m
+                  memory: 16Mi
+    <<- end >>

@@ -1,0 +1,9 @@
+# The podinfo version production runs.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: image-versions
+spec:
+  type: Static
+  defaultValues:
+    podinfo: "7.0.0"

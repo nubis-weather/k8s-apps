@@ -1,0 +1,27 @@
+# The podinfo image of the load clients, resolved to a digest in the cluster.
+# The environment's ResourceSetInputProvider image-versions sets its version:
+# a semver range or an exact version.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: image-providers
+spec:
+  serviceAccountName: flux
+  inputsFrom:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: ResourceSetInputProvider
+      name: image-versions
+  resources:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: ResourceSetInputProvider
+      metadata:
+        name: podinfo
+        namespace: << inputs.provider.namespace >>
+        annotations:
+          fluxcd.controlplane.io/reconcileEvery: 10m
+      spec:
+        type: OCIArtifactTag
+        url: oci://ghcr.io/stefanprodan/podinfo
+        filter:
+          semver: << inputs.podinfo | quote >>
+          limit: 1

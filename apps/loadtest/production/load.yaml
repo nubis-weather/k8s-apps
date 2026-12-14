@@ -1,0 +1,14 @@
+# The load on production.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: load
+spec:
+  type: Static
+  defaultValues:
+    # Requests per second each background client sends, always.
+    webRate: "5"
+    mobileRate: "5"
+    # The most an on-demand run may ask for, per client.
+    maxRunRate: "100"
+    maxRunSeconds: "600"

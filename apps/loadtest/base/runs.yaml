@@ -1,0 +1,96 @@
+# The run trigger. Flux creates it once and then leaves it to the cluster, so
+# an operator or the Flux agent starts a load test run by patching it:
+#
+#   spec:
+#     defaultValues:
+#       id: "20261214-1532"   # a new id starts a new run; none runs nothing
+#       rate: "50"            # requests per second, per client
+#       seconds: "300"        # how long the run lasts
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: loadtest-run
+  annotations:
+    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
+spec:
+  type: Static
+  defaultValues:
+    id: none
+    rate: "0"
+    seconds: "0"
+---
+# One Job per run, named loadtest-<id>: an HTTP and a gRPC client call the
+# envoy Gateway at the requested rate for the requested time, capped by the
+# environment's maxRunRate and maxRunSeconds. podcli logs its stats every ten
+# seconds and a total at the end. A new id replaces the previous Job.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: runs
+spec:
+  serviceAccountName: flux
+  inputStrategy:
+    name: Permute
+    includeEmptyProviders: true
+  inputsFrom:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: ResourceSetInputProvider
+      name: podinfo
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: ResourceSetInputProvider
+      name: load
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: ResourceSetInputProvider
+      name: loadtest-run
+  resourcesTemplate: |
+    <<- $run := inputs.loadtest_run >>
+    <<- if ne (toString $run.id) "none" >>
+    <<- $rate := min (atoi (toString $run.rate)) (atoi (toString inputs.load.maxRunRate)) >>
+    <<- $seconds := min (atoi (toString $run.seconds)) (atoi (toString inputs.load.maxRunSeconds)) >>
+    apiVersion: batch/v1
+    kind: Job
+    metadata:
+      name: loadtest-<< $run.id >>
+      namespace: << inputs.load.provider.namespace >>
+      labels:
+        app.kubernetes.io/name: loadtest-run
+      annotations:
+        # A Job cannot change once created: the run keeps the image it
+        # started with.
+        fluxcd.controlplane.io/ssa: IfNotPresent
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: << add $seconds 60 >>
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: loadtest-run
+        spec:
+          restartPolicy: Never
+          enableServiceLinks: false
+          containers:
+            <<- range $client := list "web" "mobile" >>
+            - name: << $client >>
+              image: ghcr.io/stefanprodan/podinfo:<< inputs.podinfo.tag >>@<< inputs.podinfo.digest >>
+              imagePullPolicy: IfNotPresent
+              command:
+                - podcli
+                - echo
+                <<- if eq $client "web" >>
+                - http
+                - http://envoy.envoy-gateway-system/echo
+                <<- else >>
+                - grpc
+                - envoy.envoy-gateway-system:9999
+                <<- end >>
+                - --rate=<< $rate >>
+                - --duration=<< $seconds >>s
+              resources:
+                limits:
+                  cpu: "1"
+                  memory: 128Mi
+                requests:
+                  cpu: 50m
+                  memory: 32Mi
+            <<- end >>
+    <<- end >>
