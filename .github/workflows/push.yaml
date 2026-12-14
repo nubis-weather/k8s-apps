@@ -6,23 +6,24 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: push-artifact-${{ github.repository }}
+  cancel-in-progress: false
+
 jobs:
   artifact:
-    uses: nubis-weather/.github/.github/workflows/push-artifact.yaml@8c215b72ae04e0752b4101dcc1b2c79fa06e616d # v3.2.0
+    uses: nubis-weather/.github/.github/workflows/push-artifact.yaml@45326a0c9565cf41cbff90ed5cbfc15a1665cab8 # v4.0.0
     permissions:
       contents: read
       packages: write
     with:
       path: apps
       repository: ghcr.io/${{ github.repository }}
-      tag: dev
-      seed-tags: staging
+      tag: main-${{ github.sha }}
+      diff-tag: dev
 
   sign:
     needs: artifact
-    concurrency:
-      group: sign-artifact-${{ github.repository }}
-      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -45,3 +46,15 @@ jobs:
             "$REPOSITORY@$DIGEST"; then
             cosign sign --yes "$REPOSITORY@$DIGEST"
           fi
+
+  tag:
+    needs: [artifact, sign]
+    uses: nubis-weather/.github/.github/workflows/tag-artifact.yaml@45326a0c9565cf41cbff90ed5cbfc15a1665cab8 # v4.0.0
+    permissions:
+      contents: read
+      packages: write
+    with:
+      repository: ghcr.io/${{ github.repository }}
+      digest: ${{ needs.artifact.outputs.digest }}
+      tags: dev
+      seed-tags: staging

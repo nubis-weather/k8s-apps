@@ -1,5 +1,6 @@
 # dev runs the chart from the main branch of k8s-charts: every commit there
-# builds a new chart version, 1.0.0+<commit>, before any release.
+# that changes the chart builds a new chart version, <Chart.yaml version>+<commit>,
+# before any release.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: GitRepository
 metadata:
@@ -12,6 +13,7 @@ spec:
   ignore: |
     /*
     !/charts/microservice/
+    /charts/microservice/README.md
 ---
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmChart

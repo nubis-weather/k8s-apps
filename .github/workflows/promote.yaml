@@ -12,7 +12,7 @@ permissions: {}
 
 jobs:
   artifact:
-    uses: nubis-weather/.github/.github/workflows/promote-artifact.yaml@8c215b72ae04e0752b4101dcc1b2c79fa06e616d # v3.2.0
+    uses: nubis-weather/.github/.github/workflows/promote-artifact.yaml@45326a0c9565cf41cbff90ed5cbfc15a1665cab8 # v4.0.0
     permissions:
       contents: read
       packages: write

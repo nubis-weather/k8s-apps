@@ -20,8 +20,8 @@ apps/
 │   │   ├── satellite.yaml
 │   │   ├── radar.yaml
 │   │   └── cache.yaml        # HelmRelease of the cache, with the Valkey chart inline
-│   ├── dev/              # versions.yaml: main; chart.yaml: the chart from k8s-charts main; cache.yaml: a Valkey 1.x range
-│   ├── staging/          # versions.yaml: the latest release; chart.yaml: the latest 1.x release; cache.yaml: a Valkey version
+│   ├── dev/              # versions.yaml: main; chart.yaml: the chart from k8s-charts main; cache.yaml: a Valkey version range
+│   ├── staging/          # versions.yaml: the latest release; chart.yaml: the latest release in a major version; cache.yaml: a Valkey version
 │   └── production/       # versions.yaml: a release per service; chart.yaml: a version; cache.yaml: a Valkey version; two nubis replicas
 └── loadtest/
     ├── base/             # ResourceSets: the background clients, the runs; the run trigger
@@ -30,8 +30,10 @@ apps/
     └── production/       # image.yaml: a podinfo version; load.yaml: no background load, run limits
 ```
 
-Every service is a HelmRelease of the `microservice` chart from
-`oci://ghcr.io/nubis-weather/charts/microservice`, named after the service, so
+Every service is a HelmRelease of the `microservice` chart, named after the
+service: staging and production take the signed chart from
+`oci://ghcr.io/nubis-weather/charts/microservice`, dev builds it from
+k8s-charts `main` (see [Promotion](#promotion)). So
 service `station` is reachable at `http://station:9898` and over gRPC at
 `station:9999`. The base sets each service's image repository, gRPC service
 name, backends, cache and resources. Each HelmRelease reads `image.tag` and
@@ -46,8 +48,8 @@ Traffic flows through the cluster's Envoy Gateway, the `envoy` Gateway in
 
 - `nubis` attaches an HTTPRoute for `/` to the Gateway's `http` listener on
   port 80, which `web-client` calls at `http://envoy.envoy-gateway-system/echo`.
-- `nubis` attaches a GRPCRoute for every gRPC method it serves to the
-  Gateway's `grpc` listener on port 9999, which `mobile-client` calls at
+- `nubis` attaches a GRPCRoute for `echo.v1.EchoService` to the Gateway's
+  `grpc` listener on port 9999, which `mobile-client` calls at
   `envoy.envoy-gateway-system:9999` (`echo.v1.EchoService/Echo`).
 
 Over HTTP and over gRPC alike, `nubis` calls `nowcast`, `forecast` and
@@ -99,8 +101,9 @@ every client runs `podinfo:<tag>@<digest>`.
 ### Start a run
 
 Flux creates `loadtest-run` with `run: none` and then leaves it to the
-cluster, so a patch to it is not reverted. A new `run` name, lowercase
-letters, digits and dashes, starts a run:
+cluster, so a patch to it is not reverted. A new `run` name, 1 to 40
+lowercase letters, digits and dashes, with `rate` and `seconds` set, starts a
+run:
 
 ```sh
 kubectl -n loadtest patch resourcesetinputprovider loadtest-run --type merge \
@@ -112,13 +115,16 @@ kubectl -n loadtest patch resourcesetinputprovider loadtest-run --type merge \
 | `run` | the run's name; a new name starts a new run, `none` runs nothing | `none` |
 | `protocols` | `web`, `mobile` or `web,mobile` | `web,mobile` |
 | `clients` | pods per protocol, capped at `maxRunClients` | `1` |
-| `rate` | requests per second per pod, capped at `maxRunRate` | `0` |
-| `seconds` | how long the run lasts, capped at `maxRunSeconds` | `0` |
+| `rate` | requests per second per pod, at least 1, capped at `maxRunRate` | required |
+| `seconds` | how long the run lasts, at least 1, capped at `maxRunSeconds` | required |
+
+An invalid name, or a run without `rate` or `seconds`, creates no Job: the
+`runs` ResourceSet fails and its Ready condition gives the reason.
 
 The `runs` ResourceSet creates `loadtest-20261214-1532-web` and
 `loadtest-20261214-1532-mobile`, labelled
-`loadtest.nubis.weather/run=20261214-1532`. Each Job stops a minute after
-its time is up. Each pod logs its stats every ten seconds and a total when it
+`loadtest.nubis.weather/run=20261214-1532`. Each Job ends when its time is
+up, and is stopped if it runs a minute over. Each pod logs its stats every ten seconds and a total when it
 stops: requests sent, response codes, errors and latency percentiles.
 
 ```sh
@@ -126,7 +132,8 @@ kubectl -n loadtest get jobs -l loadtest.nubis.weather/run=20261214-1532
 kubectl -n loadtest logs job/loadtest-20261214-1532-web
 ```
 
-The Jobs keep the image they started with. The limits are in Git: raising
+A new podinfo image or new limits during a run replace its Jobs, which start
+again. The limits are in Git: raising
 them in production is a pull request and a release.
 
 ### Clean up a run
@@ -177,7 +184,7 @@ services install once the providers have reported their first tag.
 | Environment | `versions.yaml` | Chart | Runs |
 |---|---|---|---|
 | dev | `channel: main` | k8s-charts `main` | what each service publishes from `main`, within a minute of the merge |
-| staging | `channel: ">=1.0.0"` | the latest `1.x` release | the latest release of each service, within a minute of the release |
+| staging | a semver range | the latest release in the chart's major version | the latest release of each service, within a minute of the release |
 | production | a version per service | the version in `production/chart.yaml` | the releases named in `versions.yaml` |
 
 Naming a service in staging's `versions.yaml` holds it at that release while
@@ -188,7 +195,7 @@ Find what a cluster runs, and the releases of a service:
 
 ```sh
 kubectl -n nubis get configmap <service>-image -o jsonpath='{.data}'
-crane ls ghcr.io/nubis-weather/<service> | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$'
+git ls-remote --tags https://github.com/nubis-weather/<service> 'v*'
 ```
 
 ## Promotion
@@ -196,16 +203,18 @@ crane ls ghcr.io/nubis-weather/<service> | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$'
 Every cluster follows its own tag of the `ghcr.io/nubis-weather/k8s-apps`
 artifact: dev follows `dev`, staging `staging` and production `production`.
 
-- **dev:** every push to `main` packages `apps/` and moves `dev`, if the
-  content changed, and signs the digest with cosign keyless, as
-  `push.yaml` on `main`.
+- **dev:** every push to `main` packages `apps/` as `k8s-apps:main-<commit>`,
+  if the content changed, signs the digest with cosign keyless, as
+  `push.yaml` on `main`, and only then moves `dev`.
 - **staging:** the `Promote` workflow points `staging` at the digest of
   `dev`, after verifying its signature. An optional `digest` input makes it
   fail if `dev` has moved on since that digest was checked.
 - **production:** a `vX.Y.Z` tag runs the `Release` workflow, which packages
   the tagged commit as `k8s-apps:vX.Y.Z`, points `production` at it and signs
-  it as `release.yaml` on that tag. Production accepts only that signature.
-  Tag the commit that staging runs:
+  it as `release.yaml` on that tag, then moves `production`. Production
+  accepts only that signature. Only org admins can create `v*` tags, and the
+  workflow refuses a commit that is not on `main`. Tag the commit that
+  staging runs:
   ```sh
   flux list artifacts oci://ghcr.io/nubis-weather/k8s-apps --filter-regex '^staging$'
   git tag -s -m vX.Y.Z vX.Y.Z <commit of the staging revision> && git push origin vX.Y.Z
@@ -216,7 +225,7 @@ What a change goes through:
 | Change | How |
 |---|---|
 | A service release | Staging runs it once the service tags it. A pull request sets its version in `production/versions.yaml`; after the merge, promote to staging, then tag a release. |
-| A chart change | Dev runs it once it is on k8s-charts `main`, as the chart version `1.0.0+<commit>`; staging runs it once k8s-charts tags a release. A pull request sets the version in `production/chart.yaml`; after the merge, promote to staging, then tag a release. |
+| A chart change | Dev runs it once it is on k8s-charts `main`, as the chart version `<Chart.yaml version>+<commit>`; staging runs it once k8s-charts tags a release. A pull request sets the version in `production/chart.yaml`; after the merge, promote to staging, then tag a release. |
 | Anything else in `apps/` | A pull request to `main` reaches dev; promote to staging, then tag a release. |
 
 A promotion or a release takes everything merged up to its commit: to hold a

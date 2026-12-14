@@ -28,7 +28,8 @@ spec:
 # the envoy Gateway at the requested rate for the requested time, capped by
 # the environment's maxRunClients, maxRunRate and maxRunSeconds. podcli logs
 # its stats every ten seconds and a total at the end. A new run name replaces
-# the previous Jobs.
+# the previous Jobs. A run needs a valid name, a rate and a duration: without
+# them the ResourceSet fails with the reason and creates no Job.
 # Flux never updates the trigger once it exists, so the template reads it with
 # defaults: a trigger without a run name runs nothing.
 apiVersion: fluxcd.controlplane.io/v1
@@ -54,10 +55,16 @@ spec:
     <<- $trigger := inputs.loadtest_run >>
     <<- $name := get $trigger "run" | default "none" | toString >>
     <<- if ne $name "none" >>
+    <<- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,38}[a-z0-9])?$" $name) >>
+    <<- fail (printf "loadtest-run: run %q must be 1 to 40 lowercase letters, digits and dashes" $name) >>
+    <<- end >>
     <<- $protocols := get $trigger "protocols" | default "web,mobile" | toString | splitList "," >>
     <<- $clients := max 1 (min (get $trigger "clients" | default "1" | toString | atoi) (atoi (toString inputs.load.maxRunClients))) >>
     <<- $rate := min (get $trigger "rate" | default "0" | toString | atoi) (atoi (toString inputs.load.maxRunRate)) >>
     <<- $seconds := min (get $trigger "seconds" | default "0" | toString | atoi) (atoi (toString inputs.load.maxRunSeconds)) >>
+    <<- if or (lt $rate 1) (lt $seconds 1) >>
+    <<- fail "loadtest-run: rate and seconds must be at least 1" >>
+    <<- end >>
     <<- range $protocol := list "web" "mobile" >>
     <<- if has $protocol $protocols >>
     ---
@@ -70,9 +77,9 @@ spec:
         app.kubernetes.io/name: loadtest-<< $protocol >>
         loadtest.nubis.weather/run: << $name | quote >>
       annotations:
-        # A Job cannot change once created: the run keeps the image it
-        # started with.
-        fluxcd.controlplane.io/ssa: IfNotPresent
+        # A Job cannot change once created: a new podinfo digest or new
+        # limits during a run replace its Jobs, which start again.
+        fluxcd.controlplane.io/force: enabled
     spec:
       parallelism: << $clients >>
       completions: << $clients >>
