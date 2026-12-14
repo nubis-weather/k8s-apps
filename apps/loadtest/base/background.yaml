@@ -1,7 +1,8 @@
 # The load that always runs: web-client calls the http listener of the envoy
 # Gateway, which routes to the nubis HTTPRoute, and mobile-client its grpc
 # listener, which routes to the nubis GRPCRoute. The environment's
-# ResourceSetInputProvider load sets the rates; the podinfo provider the image.
+# ResourceSetInputProvider load sets the rates, and a rate of 0 runs no
+# client; the podinfo provider sets the image.
 apiVersion: fluxcd.controlplane.io/v1
 kind: ResourceSet
 metadata:
@@ -20,6 +21,7 @@ spec:
   resourcesTemplate: |
     <<- if and (hasKey inputs "podinfo") (hasKey inputs "load") >>
     <<- range $client := list "web" "mobile" >>
+    <<- if gt (get inputs.load (printf "%sRate" $client) | toString | atoi) 0 >>
     ---
     apiVersion: apps/v1
     kind: Deployment
@@ -60,5 +62,6 @@ spec:
                 requests:
                   cpu: 10m
                   memory: 16Mi
+    <<- end >>
     <<- end >>
     <<- end >>

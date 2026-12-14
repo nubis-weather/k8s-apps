@@ -3,9 +3,11 @@
 #
 #   spec:
 #     defaultValues:
-#       run: "20261214-1532"  # a new name starts a new run; none runs nothing
-#       rate: "50"            # requests per second, per client
-#       seconds: "300"        # how long the run lasts
+#       run: "20261214-1532"     # a new name starts a new run; none runs nothing
+#       protocols: "web,mobile"  # the clients to run: web (HTTP), mobile (gRPC) or both
+#       clients: "2"             # pods per protocol
+#       rate: "50"               # requests per second, per pod
+#       seconds: "300"           # how long the run lasts
 apiVersion: fluxcd.controlplane.io/v1
 kind: ResourceSetInputProvider
 metadata:
@@ -16,13 +18,17 @@ spec:
   type: Static
   defaultValues:
     run: none
+    protocols: "web,mobile"
+    clients: "1"
     rate: "0"
     seconds: "0"
 ---
-# One Job per run, named loadtest-<run>: an HTTP and a gRPC client call the
-# envoy Gateway at the requested rate for the requested time, capped by the
-# environment's maxRunRate and maxRunSeconds. podcli logs its stats every ten
-# seconds and a total at the end. A new run name replaces the previous Job.
+# One Job per protocol and run, loadtest-<run>-web and loadtest-<run>-mobile,
+# labelled loadtest.nubis.weather/run: <run>. Each runs clients pods that call
+# the envoy Gateway at the requested rate for the requested time, capped by
+# the environment's maxRunClients, maxRunRate and maxRunSeconds. podcli logs
+# its stats every ten seconds and a total at the end. A new run name replaces
+# the previous Jobs.
 # Flux never updates the trigger once it exists, so the template reads it with
 # defaults: a trigger without a run name runs nothing.
 apiVersion: fluxcd.controlplane.io/v1
@@ -45,40 +51,49 @@ spec:
       name: loadtest-run
   resourcesTemplate: |
     <<- if and (hasKey inputs "podinfo") (hasKey inputs "load") (hasKey inputs "loadtest_run") >>
-    <<- $name := get inputs.loadtest_run "run" | default "none" | toString >>
+    <<- $trigger := inputs.loadtest_run >>
+    <<- $name := get $trigger "run" | default "none" | toString >>
     <<- if ne $name "none" >>
-    <<- $rate := min (get inputs.loadtest_run "rate" | default "0" | toString | atoi) (atoi (toString inputs.load.maxRunRate)) >>
-    <<- $seconds := min (get inputs.loadtest_run "seconds" | default "0" | toString | atoi) (atoi (toString inputs.load.maxRunSeconds)) >>
+    <<- $protocols := get $trigger "protocols" | default "web,mobile" | toString | splitList "," >>
+    <<- $clients := max 1 (min (get $trigger "clients" | default "1" | toString | atoi) (atoi (toString inputs.load.maxRunClients))) >>
+    <<- $rate := min (get $trigger "rate" | default "0" | toString | atoi) (atoi (toString inputs.load.maxRunRate)) >>
+    <<- $seconds := min (get $trigger "seconds" | default "0" | toString | atoi) (atoi (toString inputs.load.maxRunSeconds)) >>
+    <<- range $protocol := list "web" "mobile" >>
+    <<- if has $protocol $protocols >>
+    ---
     apiVersion: batch/v1
     kind: Job
     metadata:
-      name: loadtest-<< $name >>
+      name: loadtest-<< $name >>-<< $protocol >>
       namespace: << inputs.load.provider.namespace >>
       labels:
-        app.kubernetes.io/name: loadtest-run
+        app.kubernetes.io/name: loadtest-<< $protocol >>
+        loadtest.nubis.weather/run: << $name | quote >>
       annotations:
         # A Job cannot change once created: the run keeps the image it
         # started with.
         fluxcd.controlplane.io/ssa: IfNotPresent
     spec:
+      parallelism: << $clients >>
+      completions: << $clients >>
       backoffLimit: 0
       activeDeadlineSeconds: << add $seconds 60 >>
       template:
         metadata:
           labels:
-            app.kubernetes.io/name: loadtest-run
+            app.kubernetes.io/name: loadtest-<< $protocol >>
+            loadtest.nubis.weather/run: << $name | quote >>
         spec:
           restartPolicy: Never
           enableServiceLinks: false
           containers:
-            <<- range $client := list "web" "mobile" >>
-            - name: << $client >>
+            - name: podcli
               image: ghcr.io/stefanprodan/podinfo:<< inputs.podinfo.tag >>@<< inputs.podinfo.digest >>
               imagePullPolicy: IfNotPresent
               command:
                 - podcli
                 - echo
-                <<- if eq $client "web" >>
+                <<- if eq $protocol "web" >>
                 - http
                 - http://envoy.envoy-gateway-system/echo
                 <<- else >>
@@ -94,6 +109,7 @@ spec:
                 requests:
                   cpu: 50m
                   memory: 32Mi
-            <<- end >>
+    <<- end >>
+    <<- end >>
     <<- end >>
     <<- end >>
