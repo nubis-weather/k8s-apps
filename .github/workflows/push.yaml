@@ -8,7 +8,7 @@ permissions: {}
 
 jobs:
   artifact:
-    uses: nubis-weather/.github/.github/workflows/push-artifact.yaml@66d86dfc7c89db6c405023409c313849c704f7a0 # v3.0.0
+    uses: nubis-weather/.github/.github/workflows/push-artifact.yaml@53a6ebbbaa6bd4fbca2dcc0f2ed459ae3ba1f44c # v3.1.0
     permissions:
       contents: read
       packages: write
@@ -16,9 +16,7 @@ jobs:
       path: apps
       repository: ghcr.io/${{ github.repository }}
       tag: dev
-      seed-tags: |
-        staging
-        production
+      seed-tags: staging
 
   sign:
     needs: artifact

@@ -1,0 +1,53 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Check the tag
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a tag like v1.2.3" >&2
+            exit 1
+          fi
+
+  artifact:
+    needs: version
+    uses: nubis-weather/.github/.github/workflows/push-artifact.yaml@53a6ebbbaa6bd4fbca2dcc0f2ed459ae3ba1f44c # v3.1.0
+    permissions:
+      contents: read
+      packages: write
+    with:
+      path: apps
+      repository: ghcr.io/${{ github.repository }}
+      tag: ${{ github.ref_name }}
+      tags: production
+
+  sign:
+    needs: artifact
+    concurrency:
+      group: sign-artifact-${{ github.repository }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      packages: write
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign the release
+        env:
+          REPOSITORY: ghcr.io/${{ github.repository }}
+          DIGEST: ${{ needs.artifact.outputs.digest }}
+        run: cosign sign --yes "$REPOSITORY@$DIGEST"

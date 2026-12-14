@@ -23,7 +23,10 @@ apps/
 │   ├── staging/          # base
 │   └── production/       # base, at least two nubis replicas
 └── loadtest/
-    └── clients.yaml      # web-client and mobile-client load generators
+    ├── base/             # web-client and mobile-client load generators
+    ├── dev/              # base
+    ├── staging/          # base
+    └── production/       # base
 ```
 
 Every service is a HelmRelease of the `microservice` chart from
@@ -98,31 +101,36 @@ crane ls ghcr.io/nubis-weather/<service> | grep '^main-'
 Every cluster follows its own tag of the `ghcr.io/nubis-weather/k8s-apps`
 artifact: dev follows `dev`, staging `staging` and production `production`.
 
-- Every push to `main` packages `apps/` and moves `dev`, if the content
-  changed, and signs the digest with cosign keyless.
-- The `Promote` workflow, run with `environment: staging`, points `staging`
-  at the digest of `dev`; run with `environment: production`, it points
-  `production` at the digest of `staging`. It verifies the signature first.
-  An optional `digest` input makes it fail if the previous environment's tag
-  has moved on since that digest was checked. Promoting to production waits
-  for a reviewer of the `production` GitHub Environment.
+- **dev:** every push to `main` packages `apps/` and moves `dev`, if the
+  content changed, and signs the digest with cosign keyless, as
+  `push.yaml` on `main`.
+- **staging:** the `Promote` workflow points `staging` at the digest of
+  `dev`, after verifying its signature. An optional `digest` input makes it
+  fail if `dev` has moved on since that digest was checked.
+- **production:** a `vX.Y.Z` tag runs the `Release` workflow, which packages
+  the tagged commit as `k8s-apps:vX.Y.Z`, points `production` at it and signs
+  it as `release.yaml` on that tag. Production accepts only that signature.
+  Tag the commit that staging runs:
+  ```sh
+  flux list artifacts oci://ghcr.io/nubis-weather/k8s-apps --filter-regex '^staging$'
+  git tag -s -m vX.Y.Z vX.Y.Z <commit of the staging revision> && git push origin vX.Y.Z
+  ```
 
 What a change goes through:
 
 | Change | How |
 |---|---|
-| A service image | Dev runs it once it is on `main`. A pull request sets its tag and digest in `base/<service>.yaml`; after the merge, promote to staging, then to production. |
-| A chart version | Dev runs every `1.x` release. A pull request sets the version in `base/chart.yaml`; after the merge, promote. |
-| Anything else in `apps/` | A pull request to `main` reaches dev; promote to staging, then to production. |
+| A service image | Dev runs it once it is on `main`. A pull request sets its tag and digest in `base/<service>.yaml`; after the merge, promote to staging, then tag a release. |
+| A chart version | Dev runs every `1.x` release. A pull request sets the version in `base/chart.yaml`; after the merge, promote to staging, then tag a release. |
+| Anything else in `apps/` | A pull request to `main` reaches dev; promote to staging, then tag a release. |
 
-A promotion takes everything merged up to the promoted commit: to hold a change
-back, revert it on `main` first.
+A promotion or a release takes everything merged up to its commit: to hold a
+change back, revert it on `main` first.
 
-Each cluster splits the artifact it pulls with an ArtifactGenerator in the
-tenant's namespace: `nubis` keeps `base` and its own environment's overlay,
-`loadtest` keeps `loadtest`. A change that does not touch what a
-tenant keeps leaves its artifact as it was, so nothing in that tenant
-reconciles.
+Each cluster splits the artifact it pulls with an ArtifactGenerator in each
+tenant's namespace, which keeps the tenant's `base` and its own environment's
+overlay. A change that does not touch what a tenant keeps leaves its artifact
+as it was, so nothing in that tenant reconciles.
 
 Show what each environment runs:
 
@@ -130,13 +138,17 @@ Show what each environment runs:
 flux list artifacts oci://ghcr.io/nubis-weather/k8s-apps
 ```
 
-Verify a signature:
+Verify the signature of dev and staging, and of production:
 
 ```sh
-cosign verify ghcr.io/nubis-weather/k8s-apps:<environment> \
+cosign verify ghcr.io/nubis-weather/k8s-apps:staging \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity https://github.com/nubis-weather/k8s-apps/.github/workflows/push.yaml@refs/heads/main
+cosign verify ghcr.io/nubis-weather/k8s-apps:production \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github\.com/nubis-weather/k8s-apps/\.github/workflows/release\.yaml@refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$'
 ```
+
 
 Pull requests are checked by the `Validate` workflow: `manifests / validate`
 builds every overlay and the `loadtest` tenant and validates them against the
