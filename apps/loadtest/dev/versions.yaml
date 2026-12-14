@@ -1,9 +1,0 @@
-# dev runs every new 7.x release of podinfo before staging and production.
-apiVersion: fluxcd.controlplane.io/v1
-kind: ResourceSetInputProvider
-metadata:
-  name: image-versions
-spec:
-  type: Static
-  defaultValues:
-    podinfo: "7.x"
