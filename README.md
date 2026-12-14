@@ -19,10 +19,10 @@ apps/
 │   │   ├── station.yaml
 │   │   ├── satellite.yaml
 │   │   ├── radar.yaml
-│   │   └── cache.yaml        # OCIRepository of the Valkey chart and HelmRelease of the cache
-│   ├── dev/              # versions.yaml: main; chart.yaml: the chart from k8s-charts main
-│   ├── staging/          # versions.yaml: the latest release; chart.yaml: the latest 1.x release
-│   └── production/       # versions.yaml: a release per service; chart.yaml: a version; two nubis replicas
+│   │   └── cache.yaml        # HelmRelease of the cache, with the Valkey chart inline
+│   ├── dev/              # versions.yaml: main; chart.yaml: the chart from k8s-charts main; cache.yaml: a Valkey 1.x range
+│   ├── staging/          # versions.yaml: the latest release; chart.yaml: the latest 1.x release; cache.yaml: a Valkey version
+│   └── production/       # versions.yaml: a release per service; chart.yaml: a version; cache.yaml: a Valkey version; two nubis replicas
 └── loadtest/
     ├── base/             # web-client and mobile-client load generators
     ├── dev/              # base
@@ -60,10 +60,18 @@ routes: it only calls the Envoy Service, as users outside the cluster would.
 
 The cache is a single [Valkey](https://valkey.io) instance, installed by the
 `cache` HelmRelease from the Valkey project's chart
-`oci://ghcr.io/valkey-io/valkey-helm/valkey`, pinned to a version. It keeps
+`oci://ghcr.io/valkey-io/valkey-helm/valkey`, with the image the chart ships. It keeps
 at most 64 MB, evicts the least recently used keys, persists nothing and
 requires no auth: a restart empties it. The chart is not signed, so Flux pulls
 it without verifying a signature.
+
+Each environment sets the chart version in its `cache.yaml`. dev follows a
+range within the chart's current major version, so it runs each new upstream
+release first; staging and production each pin a version. A new release moves
+one environment at a time: once dev has run it healthy, a pull request sets it
+in `staging/cache.yaml` and the change is promoted to staging; once staging
+has run it healthy, a pull request sets it in `production/cache.yaml`, shipped
+with a release.
 
 ## Environments
 

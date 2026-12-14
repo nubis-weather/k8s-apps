@@ -1,0 +1,10 @@
+# The Valkey chart version staging runs.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cache
+spec:
+  chart:
+    spec:
+      ref:
+        tag: "1.1.1"

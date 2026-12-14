@@ -1,21 +1,7 @@
-# The Valkey chart is not signed with cosign: it is pinned by digest instead.
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: OCIRepository
-metadata:
-  name: valkey
-spec:
-  interval: 10m
-  url: oci://ghcr.io/valkey-io/valkey-helm/valkey
-  layerSelector:
-    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
-    operation: copy
-  ref:
-    tag: 1.1.1
-    digest: sha256:18a108f56a55bce61b0deb427158ba94dbe3a978ceb50cdd3ec9ee01d7183baf
----
 # A single Valkey instance with no persistence and no auth, reachable at
 # redis://cache:6379. fullnameOverride names the Service and the Deployment
-# cache.
+# cache. Each environment sets the chart version; the image is the one the
+# chart ships.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -24,9 +10,10 @@ spec:
   interval: 1h
   timeout: 5m
   releaseName: cache
-  chartRef:
+  chart:
     kind: OCIRepository
-    name: valkey
+    spec:
+      url: oci://ghcr.io/valkey-io/valkey-helm/valkey
   install:
     strategy:
       name: RetryOnFailure
@@ -37,8 +24,6 @@ spec:
       retryInterval: 2m
   values:
     fullnameOverride: cache
-    image:
-      tag: 9.2.2@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
     persistence:
       enabled: false
     extraConfig: |

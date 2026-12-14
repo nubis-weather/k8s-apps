@@ -5,6 +5,7 @@ resources:
   - versions.yaml
   - chart.yaml
 patches:
+  - path: cache.yaml
   # The services take the chart built from main in place of the released one.
   - target:
       kind: OCIRepository

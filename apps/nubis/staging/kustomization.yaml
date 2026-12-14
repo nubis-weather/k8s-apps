@@ -4,4 +4,5 @@ resources:
   - ../base
   - versions.yaml
 patches:
+  - path: cache.yaml
   - path: chart.yaml
