@@ -59,15 +59,6 @@ backends use the cache at `redis://cache:6379`.
 
 The `loadtest` tenant sends traffic to the Gateway: see [Load test](#load-test).
 
-### Network policies
-
-`apps/nubis/base/network-policies.yaml` denies all ingress and egress in the
-tenant's namespace and opens only the flows above: Envoy Gateway to `nubis` on
-9898 and 9999, `nubis` to `nowcast`, `forecast` and `climate`, `nowcast` to
-`station`, `satellite` and `radar`, and the five services that use the cache
-to `cache:6379`. Every pod may query `kube-dns` and nothing else. The metrics
-port 9797 stays closed until something scrapes it.
-
 The cache is a single [Valkey](https://valkey.io) instance, installed by the
 `cache` HelmRelease from the Valkey project's chart
 `oci://ghcr.io/valkey-io/valkey-helm/valkey`, with the image the chart ships. It keeps
@@ -82,6 +73,15 @@ one environment at a time: once dev has run it healthy, a pull request sets it
 in `staging/cache.yaml` and the change is promoted to staging; once staging
 has run it healthy, a pull request sets it in `production/cache.yaml`, shipped
 with a release.
+
+### Network policies
+
+`apps/nubis/base/network-policies.yaml` denies all ingress and egress in the
+tenant's namespace and opens only the flows above: Envoy Gateway to `nubis` on
+9898 and 9999, `nubis` to `nowcast`, `forecast` and `climate`, `nowcast` to
+`station`, `satellite` and `radar`, and the five services that use the cache
+to `cache:6379`. Every pod may query `kube-dns` and nothing else. The metrics
+port 9797 stays closed until something scrapes it.
 
 ## Load test
 
