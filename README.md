@@ -68,7 +68,7 @@ tenant's namespace and opens only the flows above: Envoy Gateway to `nubis` on
 to `cache:6379`. Every pod may query `kube-dns` and nothing else. The metrics
 port 9797 stays closed until something scrapes it.
 
-The cache is a single [Valkey](https://valkey.io) instance, installed by the
+The cache is a single [Valkey](https://github.com/valkey-io/valkey) instance, installed by the
 `cache` HelmRelease from the Valkey project's chart
 `oci://ghcr.io/valkey-io/valkey-helm/valkey`, with the image the chart ships. It keeps
 at most 64 MB, evicts the least recently used keys, persists nothing and
@@ -272,7 +272,7 @@ Flux schemas, and `actions / validate` lints the workflows.
 
 The services and their chart are derived from
 [podinfo](https://github.com/stefanprodan/podinfo), licensed under Apache-2.0.
-The cache runs [Valkey](https://valkey.io) from the
+The cache runs [Valkey](https://github.com/valkey-io/valkey) from the
 [valkey-helm](https://github.com/valkey-io/valkey-helm) chart, both licensed
 under BSD-3-Clause.
 This repository is licensed under the [Apache License 2.0](LICENSE).
