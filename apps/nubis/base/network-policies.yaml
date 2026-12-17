@@ -1,1 +1,252 @@
-# placeholder
+# The traffic the nubis tenant needs, and nothing else. The pods of a
+# microservice carry app.kubernetes.io/name: microservice and
+# app.kubernetes.io/instance: <service>; the cache carries
+# app.kubernetes.io/name: valkey and app.kubernetes.io/instance: cache.
+#
+# - the envoy Gateway proxies the HTTP and gRPC routes to nubis: the nubis
+#   pods take ingress on 9898 and 9999 from envoy-gateway-system.
+# - nubis calls nowcast, forecast and climate over HTTP (9898) and gRPC (9999).
+# - nowcast calls station, satellite and radar over HTTP (9898) and gRPC (9999).
+# - forecast, climate, station, satellite and radar use the cache on 6379;
+#   nubis and nowcast do not.
+# - every pod resolves those names through kube-dns.
+#
+# The metrics port (9797) stays closed: nothing in the cluster scrapes it.
+# Tested on nubis-dev with temporary Jobs in the tenant, the Gateway and
+# the loadtest namespaces: the flows above connect and every other flow
+# times out.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-egress
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: nubis-gateway-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: microservice
+      app.kubernetes.io/instance: nubis
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: envoy-gateway-system
+      ports:
+        - port: 9898
+          protocol: TCP
+        - port: 9999
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: nubis-backends-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: microservice
+    matchExpressions:
+      - key: app.kubernetes.io/instance
+        operator: In
+        values:
+          - nowcast
+          - forecast
+          - climate
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: microservice
+              app.kubernetes.io/instance: nubis
+      ports:
+        - port: 9898
+          protocol: TCP
+        - port: 9999
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: nowcast-backends-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: microservice
+    matchExpressions:
+      - key: app.kubernetes.io/instance
+        operator: In
+        values:
+          - station
+          - satellite
+          - radar
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: microservice
+              app.kubernetes.io/instance: nowcast
+      ports:
+        - port: 9898
+          protocol: TCP
+        - port: 9999
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cache-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: valkey
+      app.kubernetes.io/instance: cache
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: microservice
+            matchExpressions:
+              - key: app.kubernetes.io/instance
+                operator: In
+                values:
+                  - forecast
+                  - climate
+                  - station
+                  - satellite
+                  - radar
+      ports:
+        - port: 6379
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: nubis-egress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: microservice
+      app.kubernetes.io/instance: nubis
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: microservice
+            matchExpressions:
+              - key: app.kubernetes.io/instance
+                operator: In
+                values:
+                  - nowcast
+                  - forecast
+                  - climate
+      ports:
+        - port: 9898
+          protocol: TCP
+        - port: 9999
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: nowcast-egress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: microservice
+      app.kubernetes.io/instance: nowcast
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: microservice
+            matchExpressions:
+              - key: app.kubernetes.io/instance
+                operator: In
+                values:
+                  - station
+                  - satellite
+                  - radar
+      ports:
+        - port: 9898
+          protocol: TCP
+        - port: 9999
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cache-clients-egress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: microservice
+    matchExpressions:
+      - key: app.kubernetes.io/instance
+        operator: In
+        values:
+          - forecast
+          - climate
+          - station
+          - satellite
+          - radar
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: valkey
+              app.kubernetes.io/instance: cache
+      ports:
+        - port: 6379
+          protocol: TCP
