@@ -11,6 +11,8 @@ spec:
   chartRef:
     kind: OCIRepository
     name: microservice
+  driftDetection:
+    mode: enabled
   valuesFrom:
     - kind: ConfigMap
       name: station-image
