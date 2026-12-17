@@ -234,8 +234,8 @@ What a change goes through:
 
 | Change | How |
 |---|---|
-| A service release | Staging runs it once the service tags it. A pull request sets its version in `production/versions.yaml`; after the merge, promote to staging, then tag a release. A pull request sets its version in `production/chart.yaml`; after the merge, promote to staging, then tag a release. |
-| A chart change | Dev runs it once it is on k8s-charts `main`, as the chart version `<Chart.yaml version>+<commit>`; staging runs it once k8s-charts tags a release. A pull request sets its version in `production/chart.yaml`; after the merge, promote to staging, then tag a release. |
+| A service release | Staging runs it once the service tags it. A pull request sets its version in `production/versions.yaml`; after the merge, promote to staging, then tag a release. |
+| A chart change | Dev runs it once it is on k8s-charts `main`, as the chart version `<Chart.yaml version>+<commit>`; staging runs it once k8s-charts tags a release. A pull request sets the version in `production/chart.yaml`; after the merge, promote to staging, then tag a release. |
 | Anything else in `apps/` | A pull request to `main` reaches dev; promote to staging, then tag a release. |
 
 A promotion or a release takes everything merged up to its commit: to hold a
@@ -243,7 +243,7 @@ change back, revert it on `main` first.
 
 Each cluster splits the artifact it pulls with an ArtifactGenerator in each
 tenant's namespace, which keeps the tenant's `base` and its own environment's
-overlay. A change that does not touch that tenant keeps its artifact
+overlay. A change that does not touch what a tenant keeps leaves its artifact
 as it was, so nothing in that tenant reconciles.
 
 Show what each environment runs:
