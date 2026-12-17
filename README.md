@@ -19,7 +19,8 @@ apps/
 │   │   ├── station.yaml
 │   │   ├── satellite.yaml
 │   │   ├── radar.yaml
-│   │   └── cache.yaml        # HelmRelease of the cache, with the Valkey chart inline
+│   │   ├── cache.yaml        # HelmRelease of the cache, with the Valkey chart inline
+│   │   └── network-policies.yaml # the ingress and egress the tenant allows
 │   ├── dev/              # versions.yaml: main; chart.yaml: the chart from k8s-charts main; cache.yaml: a Valkey version range
 │   ├── staging/          # versions.yaml: the latest release; chart.yaml: the latest release in a major version; cache.yaml: a Valkey version
 │   └── production/       # versions.yaml: a release per service; chart.yaml: a version; cache.yaml: a Valkey version; two nubis replicas
@@ -72,6 +73,15 @@ one environment at a time: once dev has run it healthy, a pull request sets it
 in `staging/cache.yaml` and the change is promoted to staging; once staging
 has run it healthy, a pull request sets it in `production/cache.yaml`, shipped
 with a release.
+
+### Network policies
+
+`apps/nubis/base/network-policies.yaml` denies all ingress and egress in the
+tenant's namespace and opens only the flows above: Envoy Gateway to `nubis` on
+9898 and 9999, `nubis` to `nowcast`, `forecast` and `climate`, `nowcast` to
+`station`, `satellite` and `radar`, and the five services that use the cache
+to `cache:6379`. Every pod may query `kube-dns` and nothing else. The metrics
+port 9797 stays closed until something scrapes it.
 
 ## Load test
 
