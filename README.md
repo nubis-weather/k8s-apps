@@ -272,7 +272,7 @@ Flux schemas, and `actions / validate` lints the workflows.
 
 The services and their chart are derived from
 [podinfo](https://github.com/stefanprodan/podinfo), licensed under Apache-2.0.
-The cache runs [Valkey](https://valkey.io/valkey) from the
+The cache runs [Valkey](https://valkey.io) from the
 [valkey-helm](https://github.com/valkey-io/valkey-helm) chart, both licensed
 under BSD-3-Clause.
 This repository is licensed under the [Apache License 2.0](LICENSE).
