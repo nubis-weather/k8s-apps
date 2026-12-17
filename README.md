@@ -19,7 +19,8 @@ apps/
 │   │   ├── station.yaml
 │   │   ├── satellite.yaml
 │   │   ├── radar.yaml
-│   │   └── cache.yaml        # HelmRelease of the cache, with the Valkey chart inline
+│   │   ├── cache.yaml        # HelmRelease of the cache, with the Valkey chart inline
+│   │   └── network-policies.yaml # the ingress and egress the tenant allows
 │   ├── dev/              # versions.yaml: main; chart.yaml: the chart from k8s-charts main; cache.yaml: a Valkey version range
 │   ├── staging/          # versions.yaml: the latest release; chart.yaml: the latest release in a major version; cache.yaml: a Valkey version
 │   └── production/       # versions.yaml: a release per service; chart.yaml: a version; cache.yaml: a Valkey version; two nubis replicas
@@ -57,6 +58,15 @@ Over HTTP and over gRPC alike, `nubis` calls `nowcast`, `forecast` and
 backends use the cache at `redis://cache:6379`.
 
 The `loadtest` tenant sends traffic to the Gateway: see [Load test](#load-test).
+
+### Network policies
+
+`apps/nubis/base/network-policies.yaml` denies all ingress and egress in the
+tenant's namespace and opens only the flows above: Envoy Gateway to `nubis` on
+9898 and 9999, `nubis` to `nowcast`, `forecast` and `climate`, `nowcast` to
+`station`, `satellite` and `radar`, and the five services that use the cache
+to `cache:6379`. Every pod may query `kube-dns` and nothing else. The metrics
+port 9797 stays closed until something scrapes it.
 
 The cache is a single [Valkey](https://valkey.io) instance, installed by the
 `cache` HelmRelease from the Valkey project's chart
@@ -262,7 +272,7 @@ Flux schemas, and `actions / validate` lints the workflows.
 
 The services and their chart are derived from
 [podinfo](https://github.com/stefanprodan/podinfo), licensed under Apache-2.0.
-The cache runs [Valkey](https://github.com/valkey-io/valkey) from the
+The cache runs [Valkey](https://valkey.io/valkey) from the
 [valkey-helm](https://github.com/valkey-io/valkey-helm) chart, both licensed
 under BSD-3-Clause.
 This repository is licensed under the [Apache License 2.0](LICENSE).
