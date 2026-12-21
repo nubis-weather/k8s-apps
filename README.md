@@ -234,7 +234,7 @@ What a change goes through:
 
 | Change | How |
 |---|---|
-| A service release | Staging runs it once the service tags it. A pull request sets its version in `production/versions.yaml`; after the merge, promote to staging, then tag a release. |
+| A service release | Staging runs it once the service's `Release` workflow publishes it. A pull request sets its version in `production/versions.yaml`; after the merge, promote to staging, then tag a release. |
 | A chart change | Dev runs it once it is on k8s-charts `main`, as the chart version `<Chart.yaml version>+<commit>`; staging runs it once k8s-charts tags a release. A pull request sets the version in `production/chart.yaml`; after the merge, promote to staging, then tag a release. |
 | Anything else in `apps/` | A pull request to `main` reaches dev; promote to staging, then tag a release. |
 
