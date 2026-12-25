@@ -7,10 +7,10 @@ metadata:
 spec:
   type: Static
   defaultValues:
-    nubis: "1.0.0"
-    nowcast: "1.0.0"
-    forecast: "1.0.0"
-    climate: "1.0.0"
-    station: "1.0.1"
-    satellite: "1.0.0"
-    radar: "1.0.0"
+    nubis: "1.1.0"
+    nowcast: "1.1.0"
+    forecast: "1.1.0"
+    climate: "1.1.0"
+    station: "1.1.0"
+    satellite: "1.1.0"
+    radar: "1.1.0"
