@@ -3,7 +3,6 @@ kind: Kustomization
 resources:
   - chart.yaml
   - images.yaml
-  - network-policies.yaml
   - cache.yaml
   - station.yaml
   - satellite.yaml
