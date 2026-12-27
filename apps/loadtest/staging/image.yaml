@@ -1,0 +1,13 @@
+# The podinfo version staging runs, resolved to a digest in the cluster.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: podinfo
+  annotations:
+    fluxcd.controlplane.io/reconcileEvery: 10m
+spec:
+  type: OCIArtifactTag
+  url: oci://ghcr.io/stefanprodan/podinfo
+  filter:
+    semver: "7.0.0"
+    limit: 1

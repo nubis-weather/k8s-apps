@@ -1,0 +1,95 @@
+name: Promote production
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - promotions/production.yaml
+  workflow_dispatch:
+
+permissions: {}
+
+# A run from another branch fails; its own group keeps it from replacing a
+# queued run on main.
+concurrency:
+  group: promote-production-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    uses: nubis-weather/.github/.github/workflows/verify-promotion.yaml@2555c7184c4c0c24f4dd3cd6282b94c5dfde21f2 # v6.4.0
+    permissions:
+      contents: read
+      packages: read
+      pull-requests: read
+    with:
+      environment: production
+
+  promote:
+    needs: verify
+    # Skipped when nothing is pinned yet, or the digest is signed for its
+    # request and production points at it.
+    if: needs.verify.outputs.outstanding == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Two signers of one digest at once lose a signature.
+    concurrency:
+      group: sign-${{ needs.verify.outputs.digest }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign the artifact unless already signed for this request
+        env:
+          REPOSITORY: ghcr.io/${{ github.repository }}
+          DIGEST: ${{ needs.verify.outputs.digest }}
+          REQUEST: ${{ needs.verify.outputs.request }}
+          APPROVED_BY: ${{ needs.verify.outputs.approved-by }}
+          REPLACES: ${{ needs.verify.outputs.replaces }}
+        run: |
+          if ! cosign verify \
+            --annotations "request=$REQUEST" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "https://github.com/${GITHUB_WORKFLOW_REF}" \
+            "$REPOSITORY@$DIGEST"; then
+            cosign sign --yes \
+              --annotations "environment=production" \
+              --annotations "request=$REQUEST" \
+              --annotations "approved-by=$APPROVED_BY" \
+              --annotations "replaces=$REPLACES" \
+              "$REPOSITORY@$DIGEST"
+          fi
+      - uses: nubis-weather/.github/actions/tag-artifact@2555c7184c4c0c24f4dd3cd6282b94c5dfde21f2 # v6.4.0
+        with:
+          repository: ghcr.io/${{ github.repository }}
+          digest: ${{ needs.verify.outputs.digest }}
+          request: ${{ needs.verify.outputs.request }}
+          tags: production
+
+  request-production:
+    needs: [verify, promote]
+    # Runs also when promote was skipped, which would skip this job by default.
+    if: >-
+      !cancelled() &&
+      needs.verify.result == 'success' && needs.verify.outputs.digest != '' &&
+      (needs.promote.result == 'success' || needs.promote.result == 'skipped')
+    uses: nubis-weather/.github/.github/workflows/request-promotion.yaml@2555c7184c4c0c24f4dd3cd6282b94c5dfde21f2 # v6.4.0
+    permissions:
+      contents: read
+      packages: read
+    with:
+      environment: production
+      labels: |
+        cluster/nubis-staging
+        agent/flux-bot
+    secrets:
+      AGENT_APP_CLIENT_ID: ${{ secrets.AGENT_APP_CLIENT_ID }}
+      AGENT_APP_PRIVATE_KEY: ${{ secrets.AGENT_APP_PRIVATE_KEY }}

@@ -1,0 +1,16 @@
+# The load on production: no background load, runs on demand only.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: load
+spec:
+  type: Static
+  defaultValues:
+    # Requests per second each background client sends, always; 0 runs none.
+    webRate: "0"
+    mobileRate: "0"
+    # The most an on-demand run may ask for: pods per protocol, requests per
+    # second per pod, and how long.
+    maxRunClients: "5"
+    maxRunRate: "100"
+    maxRunSeconds: "600"

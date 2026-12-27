@@ -1,0 +1,91 @@
+name: Push dev
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - promotions/**
+      - .github/**
+  workflow_dispatch:
+
+permissions: {}
+
+# A run from another branch fails; its own group keeps it from replacing a
+# queued run on main.
+concurrency:
+  group: push-dev-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    uses: nubis-weather/.github/.github/workflows/push-artifact.yaml@2555c7184c4c0c24f4dd3cd6282b94c5dfde21f2 # v6.4.0
+    permissions:
+      contents: read
+      packages: write
+    with:
+      path: apps
+      repository: ghcr.io/${{ github.repository }}
+      tag: main-${{ github.sha }}
+      diff-tag: dev
+
+  publish:
+    needs: package
+    # Skipped when the digest is signed and dev points at it.
+    if: needs.package.outputs.outstanding == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Two signers of one digest at once lose a signature.
+    concurrency:
+      group: sign-${{ needs.package.outputs.digest }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign the artifact unless already signed by this workflow
+        env:
+          REPOSITORY: ghcr.io/${{ github.repository }}
+          DIGEST: ${{ needs.package.outputs.digest }}
+        run: |
+          if ! cosign verify \
+            --annotations "environment=dev" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "https://github.com/${GITHUB_WORKFLOW_REF}" \
+            "$REPOSITORY@$DIGEST"; then
+            cosign sign --yes \
+              --annotations "environment=dev" \
+              "$REPOSITORY@$DIGEST"
+          fi
+      - uses: nubis-weather/.github/actions/tag-artifact@2555c7184c4c0c24f4dd3cd6282b94c5dfde21f2 # v6.4.0
+        with:
+          repository: ghcr.io/${{ github.repository }}
+          digest: ${{ needs.package.outputs.digest }}
+          commit: ${{ github.sha }}
+          tags: dev
+
+  request-staging:
+    needs: [package, publish]
+    # Runs also when publish was skipped, which would skip this job by default.
+    if: >-
+      !cancelled() &&
+      needs.package.result == 'success' && needs.package.outputs.digest != '' &&
+      (needs.publish.result == 'success' || needs.publish.result == 'skipped')
+    uses: nubis-weather/.github/.github/workflows/request-promotion.yaml@2555c7184c4c0c24f4dd3cd6282b94c5dfde21f2 # v6.4.0
+    permissions:
+      contents: read
+      packages: read
+    with:
+      environment: staging
+      labels: |
+        cluster/nubis-dev
+        agent/flux-bot
+    secrets:
+      AGENT_APP_CLIENT_ID: ${{ secrets.AGENT_APP_CLIENT_ID }}
+      AGENT_APP_PRIVATE_KEY: ${{ secrets.AGENT_APP_PRIVATE_KEY }}

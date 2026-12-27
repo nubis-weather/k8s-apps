@@ -1,0 +1,10 @@
+# staging runs the latest release of each service. Naming a service with
+# a version holds it at that release.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: image-versions
+spec:
+  type: Static
+  defaultValues:
+    channel: ">=1.0.0"

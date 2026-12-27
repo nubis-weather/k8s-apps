@@ -1,0 +1,64 @@
+# The image of each service, resolved to a digest in the cluster. The
+# environment's ResourceSetInputProvider image-versions sets, per service,
+# the version to run, or a channel for the services it does not name:
+# main follows the main tag, any other value is a semver range.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: image-providers
+spec:
+  serviceAccountName: flux
+  inputsFrom:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: ResourceSetInputProvider
+      name: image-versions
+  resourcesTemplate: |
+    <<- range $service := list "nubis" "nowcast" "forecast" "climate" "station" "satellite" "radar" >>
+    <<- $version := get inputs $service | default (get inputs "channel") >>
+    ---
+    apiVersion: fluxcd.controlplane.io/v1
+    kind: ResourceSetInputProvider
+    metadata:
+      name: << $service >>
+      namespace: << inputs.provider.namespace >>
+      labels:
+        nubis.weather/image: provider
+      annotations:
+        fluxcd.controlplane.io/reconcileEvery: 1m
+    spec:
+      type: OCIArtifactTag
+      url: oci://ghcr.io/nubis-weather/<< $service >>
+      filter:
+        <<- if eq $version "main" >>
+        includeTag: "^main$"
+        <<- else >>
+        semver: << $version | quote >>
+        <<- end >>
+        limit: 1
+    <<- end >>
+---
+# The image ConfigMap of each service, read by its HelmRelease. The watch
+# label upgrades the HelmRelease as soon as the tag or digest changes.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSet
+metadata:
+  name: images
+spec:
+  serviceAccountName: flux
+  inputsFrom:
+    - apiVersion: fluxcd.controlplane.io/v1
+      kind: ResourceSetInputProvider
+      selector:
+        matchLabels:
+          nubis.weather/image: provider
+  resources:
+    - apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: << inputs.provider.name >>-image
+        namespace: << inputs.provider.namespace >>
+        labels:
+          reconcile.fluxcd.io/watch: Enabled
+      data:
+        tag: << inputs.tag | quote >>
+        digest: << inputs.digest | quote >>

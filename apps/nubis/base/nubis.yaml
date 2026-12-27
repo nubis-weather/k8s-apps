@@ -1,0 +1,73 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: nubis
+  labels:
+    nubis.weather/chart: microservice
+spec:
+  interval: 1h
+  timeout: 5m
+  releaseName: nubis
+  chartRef:
+    kind: OCIRepository
+    name: microservice
+  valuesFrom:
+    - kind: ConfigMap
+      name: nubis-image
+      valuesKey: tag
+      targetPath: image.tag
+    - kind: ConfigMap
+      name: nubis-image
+      valuesKey: digest
+      targetPath: image.digest
+  values:
+    image:
+      repository: ghcr.io/nubis-weather/nubis
+    logLevel: info
+    service:
+      grpcService: nubis
+    replicaCount: 1
+    hpa:
+      enabled: true
+      maxReplicas: 4
+      cpu: 80
+    podDisruptionBudget:
+      maxUnavailable: 1
+    backends:
+      - http://nowcast:9898/echo
+      - http://forecast:9898/echo
+      - http://climate:9898/echo
+    grpcBackends:
+      - grpc://nowcast:9999
+      - grpc://forecast:9999
+      - grpc://climate:9999
+    httpRoute:
+      enabled: true
+      parentRefs:
+        - name: envoy
+          namespace: envoy-gateway-system
+          sectionName: http
+      rules:
+        - matches:
+            - path:
+                type: PathPrefix
+                value: /
+    # Only the echo service is routed: podinfo's other gRPC services, such
+    # as the one that exits the process, stay inside the cluster.
+    grpcRoute:
+      enabled: true
+      parentRefs:
+        - name: envoy
+          namespace: envoy-gateway-system
+          sectionName: grpc
+      rules:
+        - matches:
+            - method:
+                service: echo.v1.EchoService
+    resources:
+      limits:
+        cpu: 1000m
+        memory: 128Mi
+      requests:
+        cpu: 50m
+        memory: 32Mi

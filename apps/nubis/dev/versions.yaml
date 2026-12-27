@@ -1,0 +1,9 @@
+# dev runs what each service publishes from its main branch.
+apiVersion: fluxcd.controlplane.io/v1
+kind: ResourceSetInputProvider
+metadata:
+  name: image-versions
+spec:
+  type: Static
+  defaultValues:
+    channel: main

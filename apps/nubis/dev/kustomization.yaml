@@ -1,0 +1,32 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+  - versions.yaml
+  - chart.yaml
+patches:
+  - path: cache.yaml
+  # The services take the chart built from main in place of the released one.
+  - target:
+      kind: OCIRepository
+      name: microservice
+    patch: |
+      $patch: delete
+      apiVersion: source.toolkit.fluxcd.io/v1
+      kind: OCIRepository
+      metadata:
+        name: microservice
+  - target:
+      kind: HelmRelease
+      labelSelector: nubis.weather/chart=microservice
+    patch: |
+      - op: replace
+        path: /spec/chartRef/kind
+        value: HelmChart
+# test change 1
+# test change 2
+# test change 3
+# test change 4
+# test change 5
+# test change 6
+# test change 7

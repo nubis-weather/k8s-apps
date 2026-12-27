@@ -1,0 +1,28 @@
+# dev runs the chart from the main branch of k8s-charts: every commit there
+# that changes the chart builds a new chart version, <Chart.yaml version>+<commit>,
+# before any release.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: k8s-charts
+spec:
+  interval: 1m
+  url: https://github.com/nubis-weather/k8s-charts
+  ref:
+    branch: main
+  ignore: |
+    /*
+    !/charts/microservice/
+    /charts/microservice/README.md
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmChart
+metadata:
+  name: microservice
+spec:
+  interval: 1m
+  chart: charts/microservice
+  reconcileStrategy: Revision
+  sourceRef:
+    kind: GitRepository
+    name: k8s-charts
